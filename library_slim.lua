@@ -755,7 +755,14 @@ end STAGE.Lib_CreateWindow_1=function (self,cfg)
 		math.min(cfg.MinSize.X,maxW),maxW)local nh=Clamp(size0.Y+d.Y,math.min(cfg.MinSize.Y,maxH),maxH)win.W,win.H,win.BaseW,win.BaseH,win.UserSized=nw,nh,nw,
 		nh,true main.Size=UDim2.fromOffset(nw,nh)end)ec=UIS.InputEnded:Connect(function (i)local fin=isTouch and (i==input)or (not isTouch and i.UserInputType==Enum.UserInputType.
 		MouseButton1)if fin then winResizing=false SetGripActive(false)mc:Disconnect()ec:Disconnect()LockScroll(grip,false)win:Clamp()end end)end)
-		win.Grip=grip local function Replace()for _,p in pairs(Lib.Panels)do if p.Side then Lib:_Place(p)end end end main:GetPropertyChangedSignal("Position"):Connect(Replace)
+		win.Grip=grip local function Replace()
+			for _,p in pairs(Lib.Panels)do if p.Side then Lib:_Place(p)end end
+			for i=#Lib._Modals,1,-1 do
+				local m=Lib._Modals[i]
+				if not m or not m.Gui or not m.Gui.Parent then table.remove(Lib._Modals,i)
+				elseif m.DockedSide and m.PlaceDocked then pcall(m.PlaceDocked,m,m.DockedSide,false)end
+			end
+		end main:GetPropertyChangedSignal("Position"):Connect(Replace)
 		main:GetPropertyChangedSignal("Size"):Connect(Replace)
 		Lib:Connect(self.Gui:GetPropertyChangedSignal("AbsoluteSize"),function ()if win.Auto and not win.UserSized and not Lib.UserScaled then win:AutoFit()else win:_Fit()end end)
 		if self.Touch then self:CreateMobileButton()elseif self.ShowPill~=false then self:CreateFloatingPill()end return win
@@ -968,6 +975,11 @@ end function Lib:CreateFloatingPill()
 		local win=self.MainWindow
 		local topY=15
 		local startX=math.min(math.max(196,math.floor(gSz.X*0.145)),math.max(10,gSz.X-148))
+		local savedLayout=self:_GetUiLayout()
+		if savedLayout and savedLayout.pill and tonumber(savedLayout.pill.x) and tonumber(savedLayout.pill.y) then
+			startX=Clamp(tonumber(savedLayout.pill.x),10,math.max(10,gSz.X-142))
+			topY=Clamp(tonumber(savedLayout.pill.y),12,math.max(12,gSz.Y-40))
+		end
 		local pill=New("TextButton",{Name="FloatingPill",Text="",AutoButtonColor=false,Size=UDim2.fromOffset(132,28),Position=UDim2.fromOffset(startX,topY),BackgroundTransparency=0,ZIndex=30,Visible=self.ShowPill~=false,Theme={BackgroundColor3="Surface"},Parent=self.Gui})
 		Corner(pill,14)local pst=Stroke(pill,"Stroke",1,0.25)self:_Glass(pill,0.9)AddShadow(pill,14,32,0.55,3)
 		New("UIScale",{Scale=1,Parent=pill})
@@ -989,6 +1001,9 @@ end function Lib:CreateFloatingPill()
 			local nx,ny=Clamp(p.X,mSide,math.max(mSide,v.X-s.X-mSide)),Clamp(p.Y,mTop,math.max(mTop,v.Y-s.Y-mBot))
 			if mn==dL then nx=mSide elseif mn==dR then nx=math.max(mSide,v.X-s.X-mSide)elseif mn==dT then ny=mTop else ny=math.max(mTop,v.Y-s.Y-mBot)end
 			Tween(pill,{Position=UDim2.fromOffset(nx,ny)},0.22,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+			local l=self:_GetUiLayout()
+			l.pill={x=math.floor(nx+0.5),y=math.floor(ny+0.5)}
+			self:_SaveUiLayout()
 		end
 		pill.MouseEnter:Connect(function ()Tween(pst,{Color=Lib.Theme.Accent,Transparency=0.1},0.10)end)
 		pill.MouseLeave:Connect(function ()Tween(pst,{Color=Lib.Theme.Stroke,Transparency=0.25},0.12)end)
@@ -2182,6 +2197,45 @@ function Lib:MakeDraggable(handle, target, opts)
 	table.insert(self.Connections, cBegan)
 	return cBegan
 end
+function Lib:_UiLayoutPath()
+	local folder=tostring(self.ConfigFolder or self.Name or "Aether")
+	return folder.."/ui_layout.json"
+end
+function Lib:_GetUiLayout()
+	if self._uiLayout then return self._uiLayout end
+	self._uiLayout={modals={}}
+	if isfile and readfile then
+		local path=self:_UiLayoutPath()
+		local okE,ex=pcall(isfile,path)
+		if okE and ex then
+			local okR,raw=pcall(readfile,path)
+			if okR and type(raw)=="string" then
+				local okJ,data=pcall(HttpService.JSONDecode,HttpService,raw)
+				if okJ and type(data)=="table" then
+					if type(data.modals)~="table" then data.modals={}end
+					self._uiLayout=data
+				end
+			end
+		end
+	end
+	return self._uiLayout
+end
+function Lib:_SaveUiLayout()
+	if not (writefile and HttpService) then return end
+	self._uiSaveGen=(self._uiSaveGen or 0)+1
+	local gen=self._uiSaveGen
+	task.delay(0.25,function ()
+		if self._uiSaveGen~=gen or not self._uiLayout then return end
+		local okJ,enc=pcall(HttpService.JSONEncode,HttpService,self._uiLayout)
+		if not okJ or type(enc)~="string" then return end
+		if isfolder and makefolder then
+			local folder=tostring(self.ConfigFolder or self.Name or "Aether")
+			local okF,ex=pcall(isfolder,folder)
+			if okF and not ex then pcall(makefolder,folder)end
+		end
+		pcall(writefile,self:_UiLayoutPath(),enc)
+	end)
+end
 function Lib:CreateModal(cfg)
 	cfg = Merge({Name="AetherModal",Title="Modal",Size=UDim2.fromOffset(260,160),Position=UDim2.fromScale(0.5,0.5),AnchorPoint=Vector2.new(0.5,0.5),DisplayOrder=940,HeaderHeight=30,Pinnable=false,Resettable=false,Resizable=true,MinSize=nil,CornerRadius=8,TitleSize=11},cfg)
 	local parent=(self.Gui and self.Gui.Parent)or (gethui and gethui())or game:GetService("CoreGui")
@@ -2805,10 +2859,90 @@ function Lib:CreateModal(cfg)
 					mc:Disconnect()ec:Disconnect()LockScroll(grip,false)
 					SetGripActive(false)
 					modal:Clamp(false)
+					modal:SaveLayout()
 				end
 			end)
 		end)
 		modal.Grip=grip
+	end
+
+	-- Auto-dock onto MainWindow left/right edges + persistent position/size/dock JSON
+	modal.DockedSide=nil
+	local function SaveModalLayout()
+		if not cfg.Name or cfg.PersistLayout==false then return end
+		local l=Lib:_GetUiLayout()
+		l.modals=l.modals or {}
+		local gAbs=gui.AbsolutePosition
+		local abs=root.AbsolutePosition-gAbs
+		l.modals[cfg.Name]={
+			x=math.floor(abs.X+0.5),
+			y=math.floor(abs.Y+0.5),
+			w=math.floor((modal.W or root.Size.X.Offset)+0.5),
+			h=math.floor((modal.H or root.Size.Y.Offset)+0.5),
+			dock=modal.DockedSide,
+		}
+		Lib:_SaveUiLayout()
+	end
+	modal.SaveLayout=SaveModalLayout
+	function modal:PlaceDocked(side,animate)
+		local win=Lib.MainWindow
+		if not win or not win.Main or not win.Main.Parent then return false end
+		local gAbs=gui.AbsolutePosition
+		local gSz=(gui.AbsoluteSize.X>0)and gui.AbsoluteSize or GetViewport()
+		local mAbs,mSz=win.Main.AbsolutePosition-gAbs,win.Main.AbsoluteSize
+		local rSz=root.AbsoluteSize
+		local gap=10
+		local tx=(side=="left")and (mAbs.X-gap-rSz.X)or (mAbs.X+mSz.X+gap)
+		local ty=Clamp(mAbs.Y,10,math.max(10,gSz.Y-rSz.Y-10))
+		tx=Clamp(tx,4,math.max(4,gSz.X-rSz.X-4))
+		local ap=root.AnchorPoint
+		local goal=UDim2.fromOffset(tx+rSz.X*ap.X,ty+rSz.Y*ap.Y)
+		self.DockedSide=side
+		if animate and AnimDur(0.1)>0 then
+			Tween(root,{Position=goal},0.18,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+		else
+			root.Position=goal
+		end
+		return true
+	end
+	local function TryAutoDock()
+		local win=Lib.MainWindow
+		if not win or not win.Main or not win.Main.Parent or not win.Main.Visible then return false end
+		local mAbs,mSz=win.Main.AbsolutePosition,win.Main.AbsoluteSize
+		local rAbs,rSz=root.AbsolutePosition,root.AbsoluteSize
+		local vOverlap=(rAbs.Y<mAbs.Y+mSz.Y)and (rAbs.Y+rSz.Y>mAbs.Y)
+		if not vOverlap then return false end
+		local gap=10 local snap=28
+		local leftDist=math.abs((rAbs.X+rSz.X)-(mAbs.X-gap))
+		local rightDist=math.abs(rAbs.X-(mAbs.X+mSz.X+gap))
+		if leftDist<=snap then return modal:PlaceDocked("left",true)
+		elseif rightDist<=snap then return modal:PlaceDocked("right",true)end
+		return false
+	end
+
+	-- Restore persisted size / position / dock state if present
+	do
+		local saved=cfg.Name and cfg.PersistLayout~=false and Lib:_GetUiLayout().modals and Lib:_GetUiLayout().modals[cfg.Name]
+		if type(saved)=="table" then
+			if cfg.Resizable~=false and tonumber(saved.w) and tonumber(saved.h) then
+				local nw=math.max(defMin.X,tonumber(saved.w))
+				local nh=math.max(defMin.Y,tonumber(saved.h))
+				modal.W,modal.H,modal.BaseW,modal.BaseH,modal.UserSized=nw,nh,nw,nh,true
+				root.Size=UDim2.fromOffset(nw,nh)
+			end
+			if saved.dock=="left"or saved.dock=="right" then
+				modal.DockedSide=saved.dock
+				task.defer(function ()if gui.Parent then modal:PlaceDocked(saved.dock,false)end end)
+			elseif tonumber(saved.x) and tonumber(saved.y) then
+				local ap=root.AnchorPoint
+				local sw=modal.W or cfg.Size.X.Offset
+				local sh=modal.H or cfg.Size.Y.Offset
+				local vp=GetViewport()
+				local cx=Clamp(tonumber(saved.x),4,math.max(4,vp.X-sw-4))
+				local cy=Clamp(tonumber(saved.y),4,math.max(4,vp.Y-sh-4))
+				root.Position=UDim2.fromOffset(cx+sw*ap.X,cy+sh*ap.Y)
+			end
+		end
 	end
 
 	function modal:Destroy()pcall(function ()gui:Destroy()end)end
@@ -2818,7 +2952,13 @@ function Lib:CreateModal(cfg)
 		pinBtn.Activated:Connect(function ()modal:SetPinned(not modal.Pinned)end)
 	end
 	modal:RefreshTheme()
-	self:MakeDraggable(head,root)
+	self:MakeDraggable(head,root,{
+		OnMove=function ()modal.DockedSide=nil end,
+		OnEnd=function ()
+			TryAutoDock()
+			SaveModalLayout()
+		end,
+	})
 	table.insert(self._Modals,modal)
 	return modal
 end
