@@ -1291,7 +1291,17 @@ end function Lib:CreateFloatingPill()
 		New("UIScale",{Scale=1,Parent=pill})
 		local row=New("Frame",{Size=UDim2.new(1,-16,1,0),Position=UDim2.fromOffset(8,0),BackgroundTransparency=1,ZIndex=31,Parent=pill})
 		List(row,6,Enum.FillDirection.Horizontal,Enum.HorizontalAlignment.Center,Enum.VerticalAlignment.Center)
-		Lib.Icon(win and win.Cfg.Icon or "sparkles",13,"Accent",{LayoutOrder=1,ZIndex=32,Parent=row},"Z")
+		local pIco=win and win.Cfg.Icon or "sparkles"
+		local pCustom=(type(pIco)=="string"and(pIco:find("rbxasset")~=nil or pIco:find("^http")~=nil))or (win and win.Cfg.LogoTint==false)
+		local pImg=Lib.Icon(pIco,pCustom and 16 or 13,pCustom and nil or "Accent",{LayoutOrder=1,ZIndex=32,Parent=row},"Z")
+		if pCustom and pImg then
+			pImg.ImageColor3=WHITE
+			for i=#Lib.Registry,1,-1 do
+				local r=Lib.Registry[i]
+				if r and r[1]==pImg and r[2]=="ImageColor3"then table.remove(Lib.Registry,i)end
+			end
+			Corner(pImg,4)
+		end
 		local title=New("TextLabel",{LayoutOrder=2,BackgroundTransparency=1,AutomaticSize=X,Size=UDim2.fromOffset(0,16),Text=tostring(win and win.Cfg.Title or Lib.Name or "Zenth"),Font=Lib.FontBold,TextSize=11,ZIndex=32,Theme={TextColor3="Text"},Parent=row})
 		local sep=New("Frame",{LayoutOrder=3,Size=UDim2.fromOffset(1,10),BackgroundTransparency=0.55,ZIndex=32,Theme={BackgroundColor3="Stroke"},Parent=row})
 		local fpsLbl=New("TextLabel",{LayoutOrder=4,BackgroundTransparency=1,AutomaticSize=X,Size=UDim2.fromOffset(0,16),Text="60 fps",Font=Lib.Font,TextSize=10,ZIndex=32,Theme={TextColor3="SubText"},Parent=row})
@@ -1330,7 +1340,17 @@ function Lib:CreateMobileButton()
 		local btn=New("TextButton",{Name="MobileToggle",Text="",Size=UDim2.fromOffset(44,44),Position=UDim2.new(0,12,0.55,0),BackgroundTransparency=0,ZIndex=20,
 		Theme={BackgroundColor3="Surface"},Parent=self.Gui})
 		Corner(btn,12)Stroke(btn,"Accent",1,0.4)local win=self.MainWindow
-		Lib.Icon(win and win.Cfg.Icon or "menu",22,"Accent",{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),ZIndex=21,Parent=btn})
+		local mIco=win and win.Cfg.Icon or "menu"
+		local mCustom=(type(mIco)=="string"and(mIco:find("rbxasset")~=nil or mIco:find("^http")~=nil))or (win and win.Cfg.LogoTint==false)
+		local mImg=Lib.Icon(mIco,mCustom and 26 or 22,mCustom and nil or "Accent",{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),ZIndex=21,Parent=btn})
+		if mCustom and mImg then
+			mImg.ImageColor3=WHITE
+			for i=#Lib.Registry,1,-1 do
+				local r=Lib.Registry[i]
+				if r and r[1]==mImg and r[2]=="ImageColor3"then table.remove(Lib.Registry,i)end
+			end
+			Corner(mImg,6)
+		end
 		self:MakeDraggable(btn,btn,{OnTap=function ()Lib:ToggleVisible()end})self.MobileButton=btn return btn
 end STAGE.Tab_AddSubTab_1=function (self,name,icon)
 		local win=self.Window local sub=setmetatable({Tab=self,Name=name,Groupboxes={}},SubTab)
