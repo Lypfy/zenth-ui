@@ -157,13 +157,13 @@ local function AttachRipple(btn,tintKey)
 	if not btn or not btn:IsA("GuiButton")then return end
 	btn.ClipsDescendants=true
 	btn.InputBegan:Connect(function (input)
-		if not IsPress(input)or AnimDur(0.1)<=0 then return end
-		local p=Pointer(input)-btn.AbsolutePosition
+		if not Lib.IsPress or not Lib.IsPress(input)or AnimDur(0.1)<=0 then return end
+		local p=Lib.Pointer(input)-btn.AbsolutePosition
 		local sz=btn.AbsoluteSize
 		local maxD=math.max(sz.X,sz.Y)*2.2
 		local r=New("Frame",{Name="Ripple",AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromOffset(p.X,p.Y),Size=UDim2.fromOffset(8,8),BackgroundTransparency=0.76,ZIndex=btn.ZIndex+1,Theme={BackgroundColor3=tintKey or "Text"},Parent=btn})
 		Corner(r,maxD/2)
-		Tween(r,{Size=UDim2.fromOffset(maxD,maxD),BackgroundTransparency=1},0.34,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+		Lib.Tween(r,{Size=UDim2.fromOffset(maxD,maxD),BackgroundTransparency=1},0.34,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
 		task.delay(math.max(AnimDur(0.36),0.04),function ()if r.Parent then r:Destroy()end end)
 	end)
 end
@@ -191,7 +191,7 @@ local function AttachOverscroll(sf)
 		task.delay(0.08,function ()
 			if resetGen==g and child and child.Parent then
 				offset=0
-				Tween(child,{Position=UDim2.fromOffset(0,0)},0.26,Enum.EasingStyle.Back,Enum.EasingDirection.Out)
+				Lib.Tween(child,{Position=UDim2.fromOffset(0,0)},0.26,Enum.EasingStyle.Back,Enum.EasingDirection.Out)
 			end
 		end)
 	end)
