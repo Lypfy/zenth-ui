@@ -1279,32 +1279,29 @@ end function Lib:CreateFloatingPill()
 		local gSz=self.Gui.AbsoluteSize
 		if gSz.X<=0 then gSz=GetViewport()end
 		local win=self.MainWindow
+		local pillSz=38
 		local topY=15
-		local startX=math.min(math.max(196,math.floor(gSz.X*0.145)),math.max(10,gSz.X-148))
+		local startX=math.min(math.max(196,math.floor(gSz.X*0.145)),math.max(10,gSz.X-pillSz-12))
 		local savedLayout=self:_GetUiLayout()
 		if savedLayout and savedLayout.pill and tonumber(savedLayout.pill.x) and tonumber(savedLayout.pill.y) then
-			startX=Clamp(tonumber(savedLayout.pill.x),10,math.max(10,gSz.X-142))
-			topY=Clamp(tonumber(savedLayout.pill.y),12,math.max(12,gSz.Y-40))
+			startX=Clamp(tonumber(savedLayout.pill.x),10,math.max(10,gSz.X-pillSz-10))
+			topY=Clamp(tonumber(savedLayout.pill.y),12,math.max(12,gSz.Y-pillSz-12))
 		end
-		local pill=New("TextButton",{Name="FloatingPill",Text="",AutoButtonColor=false,Size=UDim2.fromOffset(132,28),Position=UDim2.fromOffset(startX,topY),BackgroundTransparency=0,ZIndex=30,Visible=self.ShowPill~=false,Theme={BackgroundColor3="Surface"},Parent=self.Gui})
-		Corner(pill,14)local pst=Stroke(pill,"Stroke",1,0.25)self:_Glass(pill,0.9)AddShadow(pill,14,32,0.55,3)
-		New("UIScale",{Scale=1,Parent=pill})
-		local row=New("Frame",{Size=UDim2.new(1,-16,1,0),Position=UDim2.fromOffset(8,0),BackgroundTransparency=1,ZIndex=31,Parent=pill})
-		List(row,6,Enum.FillDirection.Horizontal,Enum.HorizontalAlignment.Center,Enum.VerticalAlignment.Center)
+		local pill=New("TextButton",{Name="FloatingPill",Text="",AutoButtonColor=false,Size=UDim2.fromOffset(pillSz,pillSz),Position=UDim2.fromOffset(startX,topY),BackgroundTransparency=0,ZIndex=30,Visible=self.ShowPill~=false,Theme={BackgroundColor3="Surface"},Parent=self.Gui})
+		Corner(pill,math.floor(pillSz/2))local pst=Stroke(pill,"Stroke",1,0.52)self:_Glass(pill,0.92)AddShadow(pill,math.floor(pillSz/2),30,0.55,3)
+		local pScale=New("UIScale",{Scale=1,Parent=pill})
 		local pIco=win and win.Cfg.Icon or "sparkles"
 		local pCustom=(type(pIco)=="string"and(pIco:find("rbxasset")~=nil or pIco:find("^http")~=nil))or (win and win.Cfg.LogoTint==false)
-		local pImg=Lib.Icon(pIco,pCustom and 16 or 13,pCustom and nil or "Accent",{LayoutOrder=1,ZIndex=32,Parent=row},"Z")
+		local logoSz=pCustom and 26 or 18
+		local pImg=Lib.Icon(pIco,logoSz,pCustom and nil or "Accent",{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),ZIndex=32,Parent=pill},"Z")
 		if pCustom and pImg then
 			pImg.ImageColor3=WHITE
 			for i=#Lib.Registry,1,-1 do
 				local r=Lib.Registry[i]
 				if r and r[1]==pImg and r[2]=="ImageColor3"then table.remove(Lib.Registry,i)end
 			end
-			Corner(pImg,4)
+			Corner(pImg,math.floor(logoSz/2))
 		end
-		local title=New("TextLabel",{LayoutOrder=2,BackgroundTransparency=1,AutomaticSize=X,Size=UDim2.fromOffset(0,16),Text=tostring(win and win.Cfg.Title or Lib.Name or "Zenth"),Font=Lib.FontBold,TextSize=11,ZIndex=32,Theme={TextColor3="Text"},Parent=row})
-		local sep=New("Frame",{LayoutOrder=3,Size=UDim2.fromOffset(1,10),BackgroundTransparency=0.55,ZIndex=32,Theme={BackgroundColor3="Stroke"},Parent=row})
-		local fpsLbl=New("TextLabel",{LayoutOrder=4,BackgroundTransparency=1,AutomaticSize=X,Size=UDim2.fromOffset(0,16),Text="60 fps",Font=Lib.Font,TextSize=10,ZIndex=32,Theme={TextColor3="SubText"},Parent=row})
 		local function SnapToEdge()
 			if not pill.Parent then return end
 			local gAbs=self.Gui.AbsolutePosition
@@ -1321,16 +1318,15 @@ end function Lib:CreateFloatingPill()
 			l.pill={x=math.floor(nx+0.5),y=math.floor(ny+0.5)}
 			self:_SaveUiLayout()
 		end
-		pill.MouseEnter:Connect(function ()Tween(pst,{Color=Lib.Theme.Accent,Transparency=0.1},0.10)end)
-		pill.MouseLeave:Connect(function ()Tween(pst,{Color=Lib.Theme.Stroke,Transparency=0.25},0.12)end)
-		self:MakeDraggable(pill,pill,{OnTap=function ()Lib:ToggleVisible()end,OnEnd=SnapToEdge})
-		local acc=0
-		self:Connect(RunService.Heartbeat,function (dt)
-			acc=acc+dt if acc<0.6 or not pill.Visible then return end acc=0
-			local fps=math.floor((Lib.FPS or 60)+0.5)
-			fpsLbl.Text=tostring(fps).." fps"
-			fpsLbl.TextColor3=fps>=50 and Lib.Theme.Good or (fps>=30 and Lib.Theme.Warn or Lib.Theme.Bad)
+		pill.MouseEnter:Connect(function ()
+			Tween(pst,{Color=Lib.Theme.Accent,Transparency=0.22},0.12)
+			Tween(pScale,{Scale=1.08},0.16,Enum.EasingStyle.Back,Enum.EasingDirection.Out)
 		end)
+		pill.MouseLeave:Connect(function ()
+			Tween(pst,{Color=Lib.Theme.Stroke,Transparency=0.52},0.14)
+			Tween(pScale,{Scale=1},0.16,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+		end)
+		self:MakeDraggable(pill,pill,{OnTap=function ()Lib:ToggleVisible()end,OnEnd=SnapToEdge})
 		self:Connect(self.Gui:GetPropertyChangedSignal("AbsoluteSize"),function ()if pill.Visible then SnapToEdge()end end)
 		self.FloatingPill=pill
 		return pill
