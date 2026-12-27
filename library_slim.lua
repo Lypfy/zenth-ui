@@ -815,11 +815,19 @@ end function Window:_RestyleDock()for _,b in ipairs(self.PanelButtons)do b:Style
 				b:Style(state)if state then b:SetBadge(0)end local t=Lib.Toggles["Show"..panel.Name]if t and t.Value~=state then t:SetValue(state,true)end
 		end return b
 end Window._AddPanelButton=STAGE.Window__AddPanelButton_1 STAGE.Window_AddTab_1=function (self,name,icon,hidden)
-		local tab=setmetatable({Window=self,Name=name,Subs={},Default=nil,ActiveSub=nil,Hidden=hidden},Tab)tab.Rail=SideButton(self.TabList,icon or "circle",name,#self.Tabs+1,self.Compact)
+		local isSys=(name=="Settings")
+		local order=isSys and 90 or (#self.Tabs+1)
+		if isSys and not self.Compact and not self.TabList:FindFirstChild("SysTabHeader") then
+			local sep=New("Frame",{Name="SysTabSep",Size=UDim2.new(1,0,0,1),LayoutOrder=88,BackgroundTransparency=0.55,Theme={BackgroundColor3="Stroke"},Parent=self.TabList})
+			local sh=New("TextLabel",{Name="SysTabHeader",Text="SYSTEM",Font=Lib.FontBold,TextSize=9,Size=UDim2.new(1,0,0,14),LayoutOrder=89,TextXAlignment=LEFT,ZIndex=3,Theme={TextColor3="Dim"},Parent=self.TabList})
+			Pad(sh,8,4,0,0)
+		end
+		local tab=setmetatable({Window=self,Name=name,Subs={},Default=nil,ActiveSub=nil,Hidden=hidden,_subGen=0},Tab)tab.Rail=SideButton(self.TabList,icon or "circle",name,order,self.Compact)
 		if hidden then tab.Rail.Button.Visible=false end if self.Compact and not hidden then Lib:AddTooltip(tab.Rail.Button,name)end
 		tab.Rail.Button.Activated:Connect(function ()self:SelectTab(tab)end)
-		tab.Scroll=New("ScrollingFrame",{Name="Page_"..name,Size=UDim2.fromScale(1,1),AutomaticCanvasSize=Y,Visible=false,Parent=self.Pages})Pad(tab.Scroll,0,0,8,12)AttachOverscroll(tab.Scroll)
-		tab.Stack=New("Frame",{Size=UDim2.new(1,0,0,0),AutomaticSize=Y,BackgroundTransparency=1,Parent=tab.Scroll})List(tab.Stack,8)
+		tab.Scroll=New("ScrollingFrame",{Name="Page_"..name,Size=UDim2.fromScale(1,1),AutomaticCanvasSize=Y,ClipsDescendants=true,Visible=false,Parent=self.Pages})Pad(tab.Scroll,0,0,8,12)AttachOverscroll(tab.Scroll)
+		-- No UIListLayout on tab.Stack so subtab frames slide freely left/right (Dusk-style dual-page swipe)
+		tab.Stack=New("Frame",{Size=UDim2.new(1,0,0,0),AutomaticSize=Y,BackgroundTransparency=1,ClipsDescendants=false,Parent=tab.Scroll})
 		tab.PillHolder=New("Frame",{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Visible=false,Parent=self.SubBar})
 		List(tab.PillHolder,18,Enum.FillDirection.Horizontal,Enum.HorizontalAlignment.Left,Enum.VerticalAlignment.Top)
 		tab.SubIndicator=New("Frame",{Name="SubIndicator",Size=UDim2.new(0,0,0,2),Position=UDim2.new(0,0,1,-2),BackgroundTransparency=0,ZIndex=6,Visible=false,Theme={BackgroundColor3="Accent"},Parent=self.SubBar})Corner(tab.SubIndicator,1)
@@ -1046,19 +1054,51 @@ end Tab.AddSubTab=STAGE.Tab_AddSubTab_1 function SubTab:_SetColumns(one)
 		end
 end STAGE.Tab_SelectSub_1=function (self,sub)
 		local prev=self.ActiveSub
-		self.ActiveSub=sub for _,s in ipairs(self.Subs)do
-				local on=(s==sub)s.Frame.Visible=on
-				if s._ApplyPillVisual then s._ApplyPillVisual(false)else Tween(s.Pill,{TextColor3=on and Lib.Theme.Text or Lib.Theme.SubText},0.14)Tween(s.Under,{BackgroundTransparency=on and 0 or 1},0.14)end
-		end if self.Window.ActiveTab==self then
-				self.Window:_UpdateSubBar()
-				MoveSubIndicator(self,sub,prev==nil or prev==sub)
-				if prev~=sub then
-					local oldIdx=prev and IndexOf(self.Subs,prev)or 0
-					local newIdx=IndexOf(self.Subs,sub)or 0
-					local dir=(newIdx>=oldIdx)and 1 or -1
-					sub.Frame.Position=UDim2.fromOffset(dir*18,0)Tween(sub.Frame,{Position=UDim2.new()},0.18,Enum.EasingStyle.Quint)
-					StaggerSub(sub)
-				end
+		self.ActiveSub=sub
+		self._subGen=(self._subGen or 0)+1
+		local gen=self._subGen
+		local isLive=(self.Window.ActiveTab==self and prev~=nil and prev~=sub)
+		for _,s in ipairs(self.Subs)do
+			if s~=sub and not (isLive and s==prev) then
+				s.Frame.Visible=false
+				s.Frame.Position=UDim2.new()
+			end
+			if s._ApplyPillVisual then s._ApplyPillVisual(false)else Tween(s.Pill,{TextColor3=(s==sub)and Lib.Theme.Text or Lib.Theme.SubText},0.14)Tween(s.Under,{BackgroundTransparency=(s==sub)and 0 or 1},0.14)end
+		end
+		if self.Window.ActiveTab==self then
+			self.Window:_UpdateSubBar()
+			MoveSubIndicator(self,sub,prev==nil or prev==sub)
+			if isLive and AnimDur(0.2)>0 then
+				local oldIdx=IndexOf(self.Subs,prev)or 0
+				local newIdx=IndexOf(self.Subs,sub)or 0
+				local dir=(newIdx>=oldIdx)and 1 or -1
+				local sc=(Lib.Scale and Lib.Scale>0)and Lib.Scale or 1
+				local slideW=math.max((self.Window.Pages.AbsoluteSize.X/sc),260)
+				prev.Frame.Visible=true
+				prev.Frame.Position=UDim2.new()
+				sub.Frame.Visible=true
+				sub.Frame.Position=UDim2.fromOffset(dir*slideW,0)
+				self.Scroll.CanvasPosition=Vector2.new(0,0)
+				Tween(prev.Frame,{Position=UDim2.fromOffset(-dir*slideW,0)},0.22,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+				Tween(sub.Frame,{Position=UDim2.new()},0.24,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+				task.delay(AnimDur(0.24)+0.02,function ()
+					if self._subGen==gen then
+						if prev and prev~=self.ActiveSub and prev.Frame then
+							prev.Frame.Visible=false
+							prev.Frame.Position=UDim2.new()
+						end
+						if sub and sub.Frame then
+							sub.Frame.Position=UDim2.new()
+						end
+					end
+				end)
+			else
+				sub.Frame.Visible=true
+				sub.Frame.Position=UDim2.new()
+			end
+		else
+			sub.Frame.Visible=true
+			sub.Frame.Position=UDim2.new()
 		end
 end Tab.SelectSub=STAGE.Tab_SelectSub_1 function Tab:_Default()
 		if not self.Default then self.Default=self:AddSubTab("General")end return self.Default
@@ -2267,14 +2307,15 @@ function Lib:CreateModal(cfg)
 	-- Native themed, animated modal components (reusable across all Lib:CreateModal windows)
 	local function ResolveModalVariant(v)
 		local T=Lib.Theme
-		if v=="primary"then return T.Good,Color3.fromRGB(16,22,18),false
-		elseif v=="danger"then return T.Bad,Color3.fromRGB(24,14,14),false
-		elseif v=="accent"then return T.Accent,T.OnAccent,false
-		elseif v=="warn"then return T.Warn,Color3.fromRGB(24,20,12),false
-		elseif v=="info"then return T.Accent,T.OnAccent,false
-		elseif v=="ghost"then return T.Field,T.SubText,false
+		-- Dusk-inspired restrained tint for primary/danger (calm dark tinted surface + crisp colored text & border)
+		if v=="primary"then return T.Bg:Lerp(T.Good,0.16),T.Good,true,T.Good
+		elseif v=="danger"then return T.Bg:Lerp(T.Bad,0.16),T.Bad,true,T.Bad
+		elseif v=="accent"then return T.Accent,T.OnAccent,false,nil
+		elseif v=="warn"then return T.Bg:Lerp(T.Warn,0.16),T.Warn,true,T.Warn
+		elseif v=="info"then return T.Bg:Lerp(T.Accent,0.22),T.Accent:Lerp(Color3.new(1,1,1),0.25),true,T.Accent
+		elseif v=="ghost"then return T.Field,T.SubText,false,nil
 		end
-		return T.Field,T.Text,true
+		return T.Field,T.Text,true,nil
 	end
 	local function VariantKey(v)
 		if v=="primary"then return "Good","OnAccent"
@@ -2306,7 +2347,7 @@ function Lib:CreateModal(cfg)
 	local pickerScroll=New("ScrollingFrame",{Name="List",ZIndex=42,BackgroundTransparency=1,BorderSizePixel=0,Position=UDim2.fromOffset(4,4),Size=UDim2.new(1,-8,1,-8),ScrollBarThickness=3,CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,Theme={ScrollBarImageColor3="Dim"},Parent=pickerFrame})
 	New("UIListLayout",{Padding=UDim.new(0,2),SortOrder=Enum.SortOrder.LayoutOrder,Parent=pickerScroll})
 	pickerShade.Activated:Connect(function ()modal:ClosePicker()end)
-	local function ShowModalPicker(anchorBtn,options,selectedVal,onSelect,onCloseCb,menuWidth)
+	local function ShowModalPicker(anchorBtn,options,selectedVal,onSelect,onCloseCb,menuWidth,holdInput)
 		modal:ClosePicker()
 		for _,c in ipairs(pickerScroll:GetChildren())do if c:IsA("TextButton")then c:Destroy()end end
 		if not options or #options==0 then return end
@@ -2314,6 +2355,7 @@ function Lib:CreateModal(cfg)
 		local pw=menuWidth or aSz.X
 		local rowH=22
 		local txtSz=(pw<120)and 10 or 11
+		local optButtons={}
 		for i,opt in ipairs(options)do
 			local lbl=type(opt)=="table"and tostring(opt.label or opt.value)or tostring(opt)
 			local val=type(opt)=="table"and opt.value or opt
@@ -2327,6 +2369,7 @@ function Lib:CreateModal(cfg)
 				modal:ClosePicker()
 				Safe(onSelect,opt)
 			end)
+			table.insert(optButtons,{btn=b,opt=opt,isSel=isSel})
 		end
 		local bAbs=body.AbsolutePosition local aAbs=anchorBtn.AbsolutePosition
 		pw=Clamp(pw,math.min(aSz.X,body.AbsoluteSize.X-8),math.max(40,body.AbsoluteSize.X-8))
@@ -2337,8 +2380,46 @@ function Lib:CreateModal(cfg)
 		pickerFrame.Position=UDim2.fromOffset(px,py)
 		pickerFrame.Size=UDim2.fromOffset(pw,0)
 		pickerShade.Visible=true
-		TweenService:Create(pickerFrame,TweenInfo.new(0.15,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),{Size=UDim2.fromOffset(pw,targetH)}):Play()
+		TweenService:Create(pickerFrame,TweenInfo.new(AnimDur(0.15),Enum.EasingStyle.Quint,Enum.EasingDirection.Out),{Size=UDim2.fromOffset(pw,targetH)}):Play()
+		-- Dusk-style "hold & slide to pick" (drag straight from trigger button onto an option and release)
+		local mc,ec
+		if holdInput then
+			local lastHov=nil
+			local isTouch=holdInput.UserInputType==Enum.UserInputType.Touch
+			local function FindAt(pos)
+				for _,entry in ipairs(optButtons)do
+					local p,s=entry.btn.AbsolutePosition,entry.btn.AbsoluteSize
+					if pos.X>=p.X and pos.X<=p.X+s.X and pos.Y>=p.Y and pos.Y<=p.Y+s.Y then
+						return entry
+					end
+				end
+				return nil
+			end
+			mc=UIS.InputChanged:Connect(function (i)
+				if isTouch then if i~=holdInput then return end elseif i.UserInputType~=Enum.UserInputType.MouseMovement then return end
+				local cur=FindAt(Lib.Pointer(i))
+				if cur~=lastHov then
+					if lastHov and not lastHov.isSel and lastHov.btn.Parent then Tween(lastHov.btn,{BackgroundTransparency=1},0.06)end
+					lastHov=cur
+					if lastHov and not lastHov.isSel and lastHov.btn.Parent then Tween(lastHov.btn,{BackgroundTransparency=0.2},0.06)end
+				end
+			end)
+			ec=UIS.InputEnded:Connect(function (i)
+				local fin=isTouch and (i==holdInput)or (not isTouch and i.UserInputType==Enum.UserInputType.MouseButton1)
+				if fin then
+					if mc then mc:Disconnect()mc=nil end
+					if ec then ec:Disconnect()ec=nil end
+					local chosen=lastHov
+					if chosen then
+						modal:ClosePicker()
+						Safe(onSelect,chosen.opt)
+					end
+				end
+			end)
+		end
 		activePickerClose=function ()
+			if mc then mc:Disconnect()mc=nil end
+			if ec then ec:Disconnect()ec=nil end
 			pickerShade.Visible=false
 			if onCloseCb then Safe(onCloseCb)end
 		end
@@ -2360,11 +2441,12 @@ function Lib:CreateModal(cfg)
 
 	function modal:AddButton(parent,opts)
 		opts=Merge({Name="Btn",Text="",Position=UDim2.fromOffset(0,0),Size=UDim2.fromOffset(72,26),Variant="default",Icon=nil,IconSize=11,Radius=5,TextSize=11,Font=Lib.FontBold,Tooltip=nil,Border=nil},opts)
-		local bg,tc,defBorder=ResolveModalVariant(opts.Variant)
+		local bg,tc,defBorder,borderCol=ResolveModalVariant(opts.Variant)
 		local useBorder=opts.Border~=nil and opts.Border or defBorder
 		local b=New("TextButton",{Name=opts.Name,Position=opts.Position,Size=opts.Size,Text=opts.Text,Font=opts.Font,TextSize=opts.TextSize,TextTruncate=Enum.TextTruncate.AtEnd,AutoButtonColor=false,BackgroundColor3=bg,TextColor3=tc,BackgroundTransparency=0,Parent=parent or body})
 		Corner(b,opts.Radius)
-		local st=useBorder and Stroke(b,"Stroke",1,0.3)or nil
+		local st=useBorder and Stroke(b,"Stroke",1,borderCol and 0.45 or 0.3)or nil
+		if st and borderCol then st.Color=borderCol end
 		local iconObj=nil
 		local textLbl=nil
 		local scale=New("UIScale",{Scale=1,Parent=b})
@@ -2381,13 +2463,13 @@ function Lib:CreateModal(cfg)
 			end
 			if iconObj then TintIcon(iconObj,tc,0)end
 		end
-		local curBg=bg local curTc=tc local hovered=false
+		local curBg=bg local curTc=tc local curBdr=borderCol local hovered=false
 		local function ApplyVisual(d)
 			local targetBg=hovered and curBg:Lerp(Color3.new(1,1,1),0.09)or curBg
 			Tween(b,{BackgroundColor3=targetBg,TextColor3=curTc},d or 0.10)
 			if textLbl then Tween(textLbl,{TextColor3=curTc},d or 0.10)end
 			if iconObj then TintIcon(iconObj,curTc,d or 0.10)end
-			if st then Tween(st,{Color=hovered and Lib.Theme.Accent or Lib.Theme.Stroke},d or 0.12)end
+			if st then Tween(st,{Color=curBdr and (hovered and curBdr:Lerp(Color3.new(1,1,1),0.2)or curBdr)or (hovered and Lib.Theme.Accent or Lib.Theme.Stroke),Transparency=curBdr and (hovered and 0.15 or 0.45)or 0.3},d or 0.12)end
 		end
 		b.MouseEnter:Connect(function ()hovered=true ApplyVisual(0.09)end)
 		b.MouseLeave:Connect(function ()hovered=false ApplyVisual(0.11)end)
@@ -2407,11 +2489,11 @@ function Lib:CreateModal(cfg)
 		local api={Button=b,Stroke=st,Icon=iconObj,Variant=opts.Variant}
 		function api:SetText(t)if textLbl then textLbl.Text=tostring(t or "")else b.Text=tostring(t or "")end end
 		function api:SetVariant(v)
-			self.Variant=v local nbg,ntc=ResolveModalVariant(v)
-			curBg=nbg curTc=ntc ApplyVisual(0.14)
+			self.Variant=v local nbg,ntc,_,nbdr=ResolveModalVariant(v)
+			curBg=nbg curTc=ntc curBdr=nbdr ApplyVisual(0.14)
 		end
 		function api:SetColors(nbg,ntc)curBg=nbg curTc=ntc or curTc ApplyVisual(0.14)end
-		function api:RefreshTheme()local nbg,ntc=ResolveModalVariant(self.Variant)curBg=nbg curTc=ntc ApplyVisual(0)end
+		function api:RefreshTheme()local nbg,ntc,_,nbdr=ResolveModalVariant(self.Variant)curBg=nbg curTc=ntc curBdr=nbdr ApplyVisual(0)end
 		table.insert(modalButtons,api)
 		return api
 	end
@@ -2445,8 +2527,8 @@ function Lib:CreateModal(cfg)
 			lbl.TextColor3=(curVal~=nil or lbl.Text~=opts.Placeholder)and Lib.Theme.Text or Lib.Theme.Dim
 		end
 		table.insert(modalDropdowns,api)
-		b.Activated:Connect(function ()
-			if isOpen then modal:ClosePicker()return end
+		local openedByPress=false
+		local function OpenDD(holdInput)
 			local list=type(opts.GetOptions)=="function"and opts.GetOptions()or values
 			SetChev(true)
 			ShowModalPicker(b,list,curVal,function (opt)
@@ -2454,7 +2536,18 @@ function Lib:CreateModal(cfg)
 				local d=type(opt)=="table"and opt.label or opt
 				api:SetValue(v,d)
 				if opts.Callback then Safe(opts.Callback,v,opt)end
-			end,function ()SetChev(false)end,opts.MenuWidth)
+			end,function ()SetChev(false)end,opts.MenuWidth,holdInput)
+		end
+		b.InputBegan:Connect(function (input)
+			if not IsPress(input)then return end
+			if isOpen then openedByPress=false modal:ClosePicker()return end
+			openedByPress=true
+			OpenDD(input)
+		end)
+		b.Activated:Connect(function ()
+			if openedByPress then openedByPress=false return end
+			if isOpen then modal:ClosePicker()return end
+			OpenDD(nil)
 		end)
 		if opts.Tooltip then Lib:AddTooltip(b,opts.Tooltip)end
 		return api
