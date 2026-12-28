@@ -423,9 +423,15 @@ end STAGE.Lib__NewPanel_1=function (self,name,frame,startShown)
 			local tw=TweenService:Create(inst,TweenInfo.new(d,style,dir or Enum.EasingDirection.Out),props)
 			table.insert(p._tw,tw)tw:Play()return tw
 		end
+		local function ActivePill()
+			if Lib.FloatingPill and Lib.FloatingPill.Parent and Lib.FloatingPill.Visible then return Lib.FloatingPill end
+			if Lib.MobileButton and Lib.MobileButton.Parent and Lib.MobileButton.Visible then return Lib.MobileButton end
+			return nil
+		end
 		local function GetPillGoal(restPos)
-			local pill=Lib.FloatingPill
-			if name~="Window"or not pill or not pill.Parent or not pill.Visible then return nil end
+			if name~="Window" then return nil end
+			local pill=ActivePill()
+			if not pill then return nil end
 			local pCenter=pill.AbsolutePosition+pill.AbsoluteSize/2
 			local curAbs=p._restAbs or frame.AbsolutePosition
 			local curSz=p._restAbsSz or frame.AbsoluteSize
@@ -434,7 +440,7 @@ end STAGE.Lib__NewPanel_1=function (self,name,frame,startShown)
 			return UDim2.new(restPos.X.Scale,restPos.X.Offset+(targetAbs.X-curAbs.X),restPos.Y.Scale,restPos.Y.Offset+(targetAbs.Y-curAbs.Y))
 		end
 		local function PulsePill()
-			local pill=Lib.FloatingPill
+			local pill=ActivePill()
 			local ps=pill and pill:FindFirstChildOfClass("UIScale")
 			if not ps or AnimDur(0.1)<=0 then return end
 			ps.Scale=1.12
@@ -730,7 +736,7 @@ end STAGE.Lib_CreateWindow_1=function (self,cfg)
 		local win=setmetatable({Cfg=cfg,Tabs={},PanelButtons={},Locked=false,Auto=not explicit,UserSized=false,BaseW=explicit and cfg.Size.X.Offset or aw,
 		BaseH=explicit and cfg.Size.Y.Offset or ah},Window)
 		self.MainWindow=win local vp,s=GetViewport(),self.Scale local W,Hh=math.min(win.BaseW,(vp.X-16)/s),math.min(win.BaseH,(vp.Y-16)/s)win.W,win.H=W,Hh local compact=cfg.Sidebar~="full"
-		local SW=compact and 54 or 152 win.SW,win.Compact=SW,compact win.OneCol=(W-SW-24)*s<440
+		local SW=compact and 54 or 122 win.SW,win.Compact=SW,compact win.OneCol=(W-SW-24)*s<440
 		local main=Sink(New("Frame",{Name="Window",Size=UDim2.fromOffset(W,Hh),Position=UDim2.fromOffset((vp.X-W*s)/2,(vp.Y-Hh*s)/2),BackgroundTransparency=1,Parent=self.Gui}))
 		Corner(main,8)Stroke(main,"Stroke",1,0.45)AddShadow(main,8)win.Main=main win.Panel=self:_NewPanel("Window",main,true) win.Panel._keepTransparent=true win.Panel._restBg=1
 		New("Frame",{Name="TopHighlight",Size=UDim2.new(1,-16,0,1),Position=UDim2.fromOffset(8,0),BackgroundColor3=WHITE,BackgroundTransparency=0.93,BorderSizePixel=0,ZIndex=30,Parent=main})
@@ -756,6 +762,7 @@ end STAGE.Lib_CreateWindow_1=function (self,cfg)
 		local dragOpts={Check=function ()return not win.Locked end,Momentum=true,OnMove=function ()win.Dragged=true SyncDockedModals()end,OnEnd=function ()win:Clamp()SyncDockedModals()end}self:MakeDraggable(brand,main,dragOpts)
 		local isCustomLogo=(type(cfg.Icon)=="string"and(cfg.Icon:find("rbxasset")~=nil or cfg.Icon:find("^http")~=nil))or (cfg.LogoTint==false)
 		local logoSz=isCustomLogo and 22 or 19
+		win.IsCustomLogo=isCustomLogo win.LogoSize=logoSz
 		win.Logo=Lib.Icon(cfg.Icon,logoSz,isCustomLogo and nil or "Accent",{AnchorPoint=Vector2.new(0.5,0.5),Position=win.Compact and UDim2.fromScale(0.5,0.5)or UDim2.new(0,22,0.5,0),Parent=brand},
 		tostring(cfg.Title):sub(1,1):upper())
 		if isCustomLogo and win.Logo then
@@ -811,18 +818,26 @@ end STAGE.Lib_CreateWindow_1=function (self,cfg)
 						return alive()
 					end
 					while alive() do
+						if win._introPlaying then
+							if not waitSafe(0.08)then return end
+							continue
+						end
 						local full=tostring(win.Cfg and win.Cfg.Title or cfg.Title or "Zenth")
 						-- Type forward
 						for i=1,#full do
 							if not alive()then return end
+							if win._introPlaying then break end
 							lbl.Text=full:sub(1,i)
 							if not waitSafe(0.11)then return end
 						end
+						if win._introPlaying then continue end
 						-- Hold ~10s while gradient sweeps across the completed title
 						if not waitSafe(10.0)then return end
+						if win._introPlaying then continue end
 						-- Delete backward
 						for i=#full-1,0,-1 do
 							if not alive()then return end
+							if win._introPlaying then break end
 							lbl.Text=full:sub(1,i)
 							if not waitSafe(0.08)then return end
 						end
@@ -960,12 +975,19 @@ end STAGE.Lib_CreateWindow_1=function (self,cfg)
 		end main:GetPropertyChangedSignal("Position"):Connect(Replace)
 		main:GetPropertyChangedSignal("Size"):Connect(Replace)
 		Lib:Connect(self.Gui:GetPropertyChangedSignal("AbsoluteSize"),function ()if win.Auto and not win.UserSized and not Lib.UserScaled then win:AutoFit()else win:_Fit()end end)
-		if self.Touch then self:CreateMobileButton()elseif self.ShowPill~=false then self:CreateFloatingPill()end
+		if self.ShowPill~=false then
+			if self.Touch then self:CreateMobileButton()else self:CreateFloatingPill()end
+		end
 		if not compact then
 			local l=self:_GetUiLayout()
 			if l and l.sidebarCollapsed==true then
 				task.defer(function ()if win.Main and win.Main.Parent then win:SetSidebarCollapsed(true,true)end end)
 			end
+		end
+		if cfg.Intro==true then
+			win.Main.Visible=false
+			win.Panel._shown=false
+			win._introPending=true
 		end
 		return win
 end Lib.CreateWindow=STAGE.Lib_CreateWindow_1 STAGE.Window__Fit_1=function (self)
@@ -1017,6 +1039,430 @@ end function Window:_Relayout()
 		local one=self.Pages.AbsoluteSize.X<440 if one==self.OneCol then return end self.OneCol=one for _,t in ipairs(self.Tabs)do for _,s in ipairs(t.Subs)do s:_SetColumns(one)end end
 end function Window:SetTitle(t)self.Cfg.Title=t if self.BrandLabel then self.BrandLabel.Text=t end Lib.Name=t self:_UpdateSub()end
 function Window:SetSubtitle(t)self.Cfg.Subtitle=t self:_UpdateSub()end
+function Window:PlayIntro(opts)
+	opts=type(opts)=="table" and opts or {}
+	local onDone=opts.OnComplete
+	local main=self.Main
+	if not main or not main.Parent or not Lib.Overlay or not Lib.Overlay.Parent then
+		if onDone then pcall(onDone)end
+		return
+	end
+	if self._introOverlay and self._introOverlay.Parent then
+		pcall(function ()self._introOverlay:Destroy()end)
+		self._introOverlay=nil
+	end
+	self._introGen=(self._introGen or 0)+1
+	local gen=self._introGen
+	local fullTitle=tostring(opts.Title or (self.Cfg and self.Cfg.Title) or "Zenth")
+	local accent=Lib.Theme.Accent or Color3.fromRGB(86,182,170)
+	local bgCol=Lib.Theme.Bg or Color3.fromRGB(16,18,22)
+
+	local function revealFinal()
+		self._introPending=false
+		self._introPlaying=false
+		if self._introOverlay and self._introOverlay.Parent then
+			pcall(function ()self._introOverlay:Destroy()end)
+		end
+		self._introOverlay=nil
+		if not main.Parent then return end
+		main.ClipsDescendants=false
+		main.Size=UDim2.fromOffset(self.W,self.Minimized and 46 or self.H)
+		if self.Logo then self.Logo.Visible=true end
+		if self.BrandLabel then
+			self.BrandLabel.Text=fullTitle
+			self.BrandLabel.Visible=true
+		end
+		if self.SideToggleBtn and self.SideToggleBtn.Button and not self.Compact then
+			self.SideToggleBtn.Button.Visible=not self.Minimized
+		end
+		if self.Grip then self.Grip.Visible=not self.Minimized end
+		if self.Panel then
+			self.Panel._shown=Lib.Visible~=false and self.Panel.Enabled~=false
+			self.Panel.Scale.Scale=Lib.Scale
+			main.Visible=self.Panel._shown
+		else
+			main.Visible=Lib.Visible~=false
+		end
+		if self.Minimized then self:SetMinimized(false,true)end
+		self:Clamp(true)
+	end
+
+	-- Respect reduced-motion / disabled animations
+	if opts.Instant or AnimDur(0.3)<=0 or self.Minimized then
+		revealFinal()
+		if onDone then pcall(onDone)end
+		return
+	end
+
+	self._introPlaying=true
+	self._introPending=false
+	local s=Lib.Scale or 1
+	local vp=GetViewport()
+	local cx,cy=vp.X*0.5,vp.Y*0.5
+	local logoSizeStart=64
+	local titleFontSz=34
+	local gap=14
+	local measured=TextService:GetTextSize(fullTitle,titleFontSz,Lib.FontBold,Vector2.new(600,60))
+	local textW=math.max(20,math.ceil(measured.X))
+	local totalW=logoSizeStart+gap+textW
+	local logoFinalX=cx-totalW*0.5+logoSizeStart*0.5
+	local wordFinalX=logoFinalX+logoSizeStart*0.5+gap
+
+	-- Prepare real window hidden at its final top-left position
+	if self.Logo then self.Logo.Visible=false end
+	if self.BrandLabel then self.BrandLabel.Visible=false end
+	if self.SideToggleBtn and self.SideToggleBtn.Button then self.SideToggleBtn.Button.Visible=false end
+	if self.Grip then self.Grip.Visible=false end
+	main.Visible=false
+	if self.Panel then self.Panel._shown=false self.Panel.Scale.Scale=s end
+	self:Clamp(true)
+
+	-- Full-screen overlay (click/tap anywhere skips)
+	local overlay=New("TextButton",{
+		Name="ZenthIntroOverlay",
+		Text="",
+		AutoButtonColor=false,
+		BackgroundTransparency=1,
+		Size=UDim2.fromScale(1,1),
+		ZIndex=500,
+		Parent=Lib.Overlay,
+	})
+	self._introOverlay=overlay
+
+	local scrim=New("Frame",{
+		Name="Scrim",
+		BackgroundColor3=bgCol,
+		BackgroundTransparency=1,
+		BorderSizePixel=0,
+		Size=UDim2.fromScale(1,1),
+		ZIndex=500,
+		Parent=overlay,
+	})
+
+	-- Logo anchor holder (moves from screen center -> left -> sidebar header)
+	local logoHolder=New("Frame",{
+		Name="LogoHolder",
+		AnchorPoint=Vector2.new(0.5,0.5),
+		Position=UDim2.fromOffset(cx,cy),
+		Size=UDim2.fromOffset(logoSizeStart,logoSizeStart),
+		BackgroundTransparency=1,
+		ZIndex=503,
+		Parent=overlay,
+	})
+	local logoScale=New("UIScale",{Scale=1,Parent=logoHolder})
+
+	-- Phase 1: Two-tone Prism Z stroke draw (split into upper WHITE + lower ACCENT halves)
+	local zStage=New("Frame",{
+		Name="ZStrokeStage",
+		AnchorPoint=Vector2.new(0.5,0.5),
+		Position=UDim2.fromScale(0.5,0.5),
+		Size=UDim2.fromOffset(64,64),
+		BackgroundTransparency=1,
+		ZIndex=504,
+		Parent=logoHolder,
+	})
+	local upperHalf=New("Frame",{
+		Name="UpperPrism",
+		Size=UDim2.fromScale(1,1),
+		Position=UDim2.fromOffset(0,0),
+		BackgroundTransparency=1,
+		ZIndex=505,
+		Parent=zStage,
+	})
+	local lowerHalf=New("Frame",{
+		Name="LowerPrism",
+		Size=UDim2.fromScale(1,1),
+		Position=UDim2.fromOffset(0,0),
+		BackgroundTransparency=1,
+		ZIndex=504,
+		Parent=zStage,
+	})
+	local topStroke=New("Frame",{
+		AnchorPoint=Vector2.new(0,0.5),
+		Position=UDim2.fromOffset(8,14),
+		Size=UDim2.fromOffset(0,11),
+		BackgroundColor3=WHITE,
+		BorderSizePixel=0,
+		ZIndex=505,
+		Parent=upperHalf,
+	})
+	Corner(topStroke,3)
+	-- Static centered rotated bars (avoids Roblox Rotation-around-center drift while resizing!)
+	-- Midpoint=(32,32), Angle=137.35 deg -> local -X is top-right (52,13.5), local +X is bottom-left (12,50.5)
+	local diagUpper=New("Frame",{
+		AnchorPoint=Vector2.new(0.5,0.5),
+		Position=UDim2.fromOffset(32,32),
+		Size=UDim2.fromOffset(55,10.5),
+		Rotation=137.35,
+		BackgroundColor3=WHITE,
+		BorderSizePixel=0,
+		ZIndex=504,
+		Parent=upperHalf,
+	})
+	Corner(diagUpper,3)
+	local diagGradU=New("UIGradient",{Rotation=0,Transparency=NumberSequence.new(1),Parent=diagUpper})
+	local diagLower=New("Frame",{
+		AnchorPoint=Vector2.new(0.5,0.5),
+		Position=UDim2.fromOffset(32,32),
+		Size=UDim2.fromOffset(55,10.5),
+		Rotation=137.35,
+		BackgroundColor3=accent,
+		BorderSizePixel=0,
+		ZIndex=504,
+		Parent=lowerHalf,
+	})
+	Corner(diagLower,3)
+	local diagGradL=New("UIGradient",{Rotation=0,Transparency=NumberSequence.new(1),Parent=diagLower})
+	local function applyBandWipe(grad,lo,hi,p)
+		local fillEnd=Clamp(p,0,hi)
+		if fillEnd<=lo+0.002 then
+			grad.Transparency=NumberSequence.new(1)
+			return
+		end
+		local pts={}
+		if lo>0.002 then
+			table.insert(pts,NumberSequenceKeypoint.new(0,1))
+			table.insert(pts,NumberSequenceKeypoint.new(math.max(0.001,lo-0.003),1))
+			table.insert(pts,NumberSequenceKeypoint.new(lo,0))
+		else
+			table.insert(pts,NumberSequenceKeypoint.new(0,0))
+		end
+		if fillEnd>=0.998 then
+			table.insert(pts,NumberSequenceKeypoint.new(1,0))
+		else
+			local a=Clamp(math.max(lo+0.002,fillEnd),0.002,0.994)
+			local b=Clamp(a+0.02,a+0.002,0.998)
+			if a>pts[#pts].Time+0.001 then table.insert(pts,NumberSequenceKeypoint.new(a,0))end
+			if b>pts[#pts].Time+0.001 then table.insert(pts,NumberSequenceKeypoint.new(b,1))end
+			table.insert(pts,NumberSequenceKeypoint.new(1,1))
+		end
+		grad.Transparency=NumberSequence.new(pts)
+	end
+	local function setDiagWipe(p)
+		applyBandWipe(diagGradU,0,0.508,p)
+		applyBandWipe(diagGradL,0.492,1,p)
+	end
+	local botStroke=New("Frame",{
+		AnchorPoint=Vector2.new(0,0.5),
+		Position=UDim2.fromOffset(8,50),
+		Size=UDim2.fromOffset(0,11),
+		BackgroundColor3=accent,
+		BorderSizePixel=0,
+		ZIndex=505,
+		Parent=lowerHalf,
+	})
+	Corner(botStroke,3)
+
+	-- Phase 2: Custom Zenth emblem tile + diagonal sheen sweep on snap
+	local hasImg=self.IsCustomLogo and self.Logo and self.Logo:IsA("ImageLabel") and self.Logo.Image~=""
+	local logoImg=nil
+	local logoCorner=nil
+	local sheenFrame=nil
+	local sheenGrad=nil
+	if hasImg then
+		logoImg=New("ImageLabel",{
+			Name="LogoEmblem",
+			AnchorPoint=Vector2.new(0.5,0.5),
+			Position=UDim2.fromScale(0.5,0.5),
+			Size=UDim2.fromOffset(logoSizeStart,logoSizeStart),
+			BackgroundTransparency=1,
+			Image=self.Logo.Image,
+			ImageTransparency=1,
+			ZIndex=506,
+			Parent=logoHolder,
+		})
+		logoCorner=Corner(logoImg,15)
+		sheenFrame=New("Frame",{
+			Name="LogoSheen",
+			AnchorPoint=Vector2.new(0.5,0.5),
+			Position=UDim2.fromScale(0.5,0.5),
+			Size=UDim2.fromOffset(logoSizeStart,logoSizeStart),
+			BackgroundColor3=WHITE,
+			BackgroundTransparency=0,
+			BorderSizePixel=0,
+			Visible=false,
+			ZIndex=507,
+			Parent=logoHolder,
+		})
+		Corner(sheenFrame,15)
+		sheenGrad=New("UIGradient",{
+			Rotation=35,
+			Offset=Vector2.new(-0.95,0),
+			Transparency=NumberSequence.new({
+				NumberSequenceKeypoint.new(0,1),
+				NumberSequenceKeypoint.new(0.36,1),
+				NumberSequenceKeypoint.new(0.48,0.40),
+				NumberSequenceKeypoint.new(0.52,0.34),
+				NumberSequenceKeypoint.new(0.64,1),
+				NumberSequenceKeypoint.new(1,1),
+			}),
+			Parent=sheenFrame,
+		})
+	end
+
+	-- Phase 3: Wordmark reveal (anchor Left-Center so docking to BrandLabel aligns to the pixel)
+	local wordHolder=New("Frame",{
+		Name="WordHolder",
+		AnchorPoint=Vector2.new(0,0.5),
+		Position=UDim2.fromOffset(wordFinalX,cy),
+		Size=UDim2.fromOffset(textW+16,52),
+		BackgroundTransparency=1,
+		ClipsDescendants=true,
+		ZIndex=502,
+		Parent=overlay,
+	})
+	local wordScale=New("UIScale",{Scale=1,Parent=wordHolder})
+	local wordLbl=New("TextLabel",{
+		Text=fullTitle,
+		Font=Lib.FontBold,
+		TextSize=titleFontSz,
+		TextColor3=WHITE,
+		TextTransparency=1,
+		TextXAlignment=LEFT,
+		TextYAlignment=Enum.TextYAlignment.Center,
+		BackgroundTransparency=1,
+		Position=UDim2.fromOffset(-18,0),
+		Size=UDim2.fromScale(1,1),
+		ZIndex=503,
+		Parent=wordHolder,
+	})
+	local wordGrad=New("UIGradient",{
+		Rotation=15,
+		Offset=Vector2.new(-0.3,0),
+		Color=ColorSequence.new({
+			ColorSequenceKeypoint.new(0,WHITE),
+			ColorSequenceKeypoint.new(0.42,WHITE),
+			ColorSequenceKeypoint.new(0.55,accent),
+			ColorSequenceKeypoint.new(0.70,WHITE),
+			ColorSequenceKeypoint.new(1,WHITE),
+		}),
+		Parent=wordLbl,
+	})
+
+	local skipped=false
+	overlay.Activated:Connect(function ()
+		skipped=true
+	end)
+
+	local function alive()
+		return (not skipped) and self._introGen==gen and overlay.Parent~=nil and main.Parent~=nil and Lib.Gui and Lib.Gui.Parent~=nil
+	end
+	local function waitStep(sec)
+		local stop=os.clock()+sec
+		while os.clock()<stop do
+			if not alive()then return false end
+			RunService.Heartbeat:Wait()
+		end
+		return alive()
+	end
+
+	task.spawn(function ()
+		local okRun,runErr=pcall(function ()
+		-- Subtle scrim fade in
+		TweenService:Create(scrim,TweenInfo.new(0.24,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{BackgroundTransparency=0.62}):Play()
+
+		-- Pha 1: Draw geometric Z strictly in order: top (L->R), diagonal (R->L), bottom (L->R)
+		TweenService:Create(topStroke,TweenInfo.new(0.22,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=UDim2.fromOffset(48,11)}):Play()
+		if not waitStep(0.20)then return end
+
+		-- Diagonal stroke wipe (0 -> 1 along fixed 137.35° bar = top-right to bottom-left)
+		local diagDur=0.26
+		local diagStart=os.clock()
+		while true do
+			if not alive()then return end
+			local alpha=Clamp((os.clock()-diagStart)/diagDur,0,1)
+			local eased=1-(1-alpha)*(1-alpha)
+			setDiagWipe(eased)
+			if alpha>=1 then break end
+			RunService.Heartbeat:Wait()
+		end
+
+		-- Bottom horizontal stroke (left -> right)
+		TweenService:Create(botStroke,TweenInfo.new(0.22,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Size=UDim2.fromOffset(48,11)}):Play()
+		if not waitStep(0.26)then return end
+
+		-- Pha 2: Prism Split & Snap -> morph into Zenth emblem + diagonal sheen sweep
+		local splitInfo=TweenInfo.new(0.18,Enum.EasingStyle.Quart,Enum.EasingDirection.Out)
+		TweenService:Create(upperHalf,splitInfo,{Position=UDim2.fromOffset(7,-6)}):Play()
+		TweenService:Create(lowerHalf,splitInfo,{Position=UDim2.fromOffset(-7,6)}):Play()
+		if not waitStep(0.32)then return end
+
+		-- Snap back together sharply
+		local snapInfo=TweenInfo.new(0.12,Enum.EasingStyle.Quint,Enum.EasingDirection.In)
+		TweenService:Create(upperHalf,snapInfo,{Position=UDim2.fromOffset(0,0)}):Play()
+		TweenService:Create(lowerHalf,snapInfo,{Position=UDim2.fromOffset(0,0)}):Play()
+		if not waitStep(0.12)then return end
+
+		-- Impact recoil + reveal emblem + sheen glint
+		logoScale.Scale=0.92
+		TweenService:Create(logoScale,TweenInfo.new(0.24,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Scale=1}):Play()
+		if logoImg then
+			TweenService:Create(logoImg,TweenInfo.new(0.12,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{ImageTransparency=0}):Play()
+			for _,b in ipairs({topStroke,diagUpper,diagLower,botStroke})do
+				TweenService:Create(b,TweenInfo.new(0.10,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{BackgroundTransparency=1}):Play()
+			end
+			if sheenFrame and sheenGrad then
+				sheenFrame.Visible=true
+				sheenGrad.Offset=Vector2.new(-0.95,0)
+				TweenService:Create(sheenGrad,TweenInfo.new(0.36,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),{Offset=Vector2.new(0.95,0)}):Play()
+				task.delay(0.38,function ()
+					if sheenFrame and sheenFrame.Parent then sheenFrame.Visible=false end
+				end)
+			end
+		end
+		if not waitStep(0.36)then return end
+
+		-- Pha 3: Slide logo left + wordmark reveal
+		if sheenFrame then sheenFrame.Visible=false end
+		TweenService:Create(logoHolder,TweenInfo.new(0.42,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),{Position=UDim2.fromOffset(logoFinalX,cy)}):Play()
+		TweenService:Create(wordLbl,TweenInfo.new(0.40,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),{
+			TextTransparency=0,
+			Position=UDim2.fromOffset(0,0),
+		}):Play()
+		TweenService:Create(wordGrad,TweenInfo.new(0.78,Enum.EasingStyle.Quad,Enum.EasingDirection.InOut),{Offset=Vector2.new(0.45,0)}):Play()
+		if not waitStep(0.85)then return end
+
+		-- Pha 4: Window unfold top->bottom + shared-element dock to sidebar header (1.81s -> 2.31s)
+		local winPos=Vector2.new(main.Position.X.Offset,main.Position.Y.Offset)
+		local targetLogoSz=(self.LogoSize or 22)*s
+		local isCol=self.Compact or self.SideCollapsed
+		local targetLogoPos=winPos+Vector2.new((isCol and self.SW*0.5 or 22)*s,25*s)
+		local targetTitlePos=winPos+Vector2.new(38*s,25*s)
+		local dur=0.50
+		local info=TweenInfo.new(dur,Enum.EasingStyle.Quart,Enum.EasingDirection.Out)
+
+		main.ClipsDescendants=true
+		main.Size=UDim2.fromOffset(self.W,0)
+		main.Visible=true
+		if self.Panel then self.Panel._shown=true self.Panel.Scale.Scale=s end
+
+		local mainTw=TweenService:Create(main,info,{Size=UDim2.fromOffset(self.W,self.H)})
+		mainTw:Play()
+		TweenService:Create(scrim,TweenInfo.new(dur*0.85,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{BackgroundTransparency=1}):Play()
+		TweenService:Create(logoHolder,info,{Position=UDim2.fromOffset(targetLogoPos.X,targetLogoPos.Y)}):Play()
+		TweenService:Create(logoScale,info,{Scale=targetLogoSz/logoSizeStart}):Play()
+		if logoCorner then
+			TweenService:Create(logoCorner,info,{CornerRadius=UDim.new(0,math.max(4,math.floor(5*s+0.5)))}):Play()
+		end
+		if not isCol then
+			TweenService:Create(wordHolder,info,{Position=UDim2.fromOffset(targetTitlePos.X,targetTitlePos.Y)}):Play()
+			TweenService:Create(wordScale,info,{Scale=(18*s)/titleFontSz}):Play()
+		else
+			TweenService:Create(wordLbl,TweenInfo.new(0.22,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{TextTransparency=1}):Play()
+		end
+
+		-- Wait cleanly for dock completion (or skip)
+		local stopAt=os.clock()+dur+0.02
+		while os.clock()<stopAt do
+			if not alive()then break end
+			RunService.Heartbeat:Wait()
+		end
+		end)
+		if not okRun then warn("[Aether] PlayIntro error:",runErr)end
+		revealFinal()
+		if onDone then pcall(onDone)end
+	end)
+end
 local function FadeTextLTR(label,newText,baseY,dur)
 	if not label or not label.Parent then return end
 	local gen=(label:GetAttribute("_ltrGen")or 0)+1
@@ -1193,7 +1639,7 @@ function Window:SetSidebarCollapsed(state,instant)
 	end
 	self._sideGen=(self._sideGen or 0)+1
 	local gen=self._sideGen
-	local targetSW=state and 54 or 152
+	local targetSW=state and 54 or 122
 	self.SW=targetSW
 	local multi=self.ActiveTab~=nil and #self.ActiveTab.Subs>1
 	local top=multi and 82 or 52
@@ -1590,9 +2036,9 @@ function Lib:CreateFloatingPill()
 end
 function Lib:CreateMobileButton()
 		if self.MobileButton then return self.MobileButton end
-		local btn=New("TextButton",{Name="MobileToggle",Text="",Size=UDim2.fromOffset(44,44),Position=UDim2.new(0,12,0.55,0),BackgroundTransparency=0,ZIndex=20,
+		local btn=New("TextButton",{Name="MobileToggle",Text="",Size=UDim2.fromOffset(44,44),Position=UDim2.new(0,12,0.55,0),BackgroundTransparency=0,ZIndex=20,Visible=self.ShowPill~=false,
 		Theme={BackgroundColor3="Surface"},Parent=self.Gui})
-		Corner(btn,12)Stroke(btn,"Accent",1,0.4)local win=self.MainWindow
+		Corner(btn,12)Stroke(btn,"Accent",1,0.4)New("UIScale",{Scale=1,Parent=btn})local win=self.MainWindow
 		local mIco=win and win.Cfg.Icon or "menu"
 		local mCustom=(type(mIco)=="string"and(mIco:find("rbxasset")~=nil or mIco:find("^http")~=nil))or (win and win.Cfg.LogoTint==false)
 		local mImg=Lib.Icon(mIco,mCustom and 26 or 22,mCustom and nil or "Accent",{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),ZIndex=21,Parent=btn})
@@ -4436,6 +4882,9 @@ end local function CPath(n)return Lib.ConfigFolder.."/configs/"..n..".json"end f
 		end
 		return data
 end function Lib:ApplyConfig(data)
+		local prevApplying=self._applyingConfig
+		self._applyingConfig=true
+		local okErr,errMsg=pcall(function ()
 		local function applyOne(idx,saved)
 			if type(saved)~="table"then return end
 			local obj=self.Options[idx]if obj and obj.Type==saved.Type then
@@ -4468,6 +4917,9 @@ end function Lib:ApplyConfig(data)
 				applyOne(idx,saved)
 			end
 		end
+		end)
+		self._applyingConfig=prevApplying
+		if not okErr then warn("[Aether] ApplyConfig error:",errMsg)end
 end function Lib:ResetAll()
 		for idx,obj in pairs(self.Options)do
 				if obj._def~=nil and not (obj.Info and obj.Info.IgnoreConfig)and not tostring(idx):find("^__")then
@@ -4620,28 +5072,65 @@ STAGE.Lib_BuildSettingsTab_1=function (self,window)
 		end})
 		menu:AddToggle("HideName",{Text="Hide my name",Default=false,Callback=function (v)window:SetNameHidden(v)end})
 		menu:AddToggle("SmoothDrag",{Text="Smooth drag",Tooltip="Adds gentle glide when dragging (turn off for zero-latency 1:1 dragging)",Default=false,Callback=function (v)Lib.SmoothDrag=(v==true)end})
-		menu:AddToggle("ShowFloatingPill",{Text="Floating pill",Tooltip="Top pill with FPS to reopen or minimize the menu",Default=true,Callback=function (v)
-			Lib.ShowPill=(v==true)
-			if v and not Lib.ForceMobileToggle then local p=Lib:CreateFloatingPill()if p then p.Visible=true end
-			elseif Lib.FloatingPill then Lib.FloatingPill.Visible=false end
+		local function applyPillVisibility(on)
+			Lib.ShowPill=(on==true)
+			local useMobile=(Lib.Touch or Lib.ForceMobileToggle)==true
+			if on then
+				if useMobile then
+					local mb=Lib:CreateMobileButton()
+					if mb then mb.Visible=true end
+					if Lib.FloatingPill then Lib.FloatingPill.Visible=false end
+				else
+					local p=Lib:CreateFloatingPill()
+					if p then p.Visible=true end
+					if Lib.MobileButton then Lib.MobileButton.Visible=false end
+				end
+			else
+				if Lib.FloatingPill then Lib.FloatingPill.Visible=false end
+				if Lib.MobileButton then Lib.MobileButton.Visible=false end
+			end
+		end
+		menu:AddToggle("ShowFloatingPill",{Text="Minimize pill",Tooltip="Shows the draggable button to reopen or minimize the menu. Keep this ON on mobile so you can reopen the menu.",Default=Lib.ShowPill~=false,Callback=function (v)
+			if v then
+				applyPillVisibility(true)
+				return
+			end
+			local isMobileSide=(Lib.Touch or Lib.ForceMobileToggle)==true
+			if isMobileSide and not Lib._applyingConfig and not Lib._pillWarnConfirmed then
+				applyPillVisibility(true)
+				Lib:Dialog({
+					Title="Hide Minimize Pill?",
+					Text="On mobile (or with Force mobile toggle ON), you don't have a keyboard shortcut. If you hide this button and close the menu, you won't be able to reopen it without re-running the script.",
+					Buttons={
+						{Text="Keep ON",Primary=true},
+						{Text="Hide anyway",Callback=function ()
+							Lib._pillWarnConfirmed=true
+							applyPillVisibility(false)
+							local opt=Lib.Options and Lib.Options.ShowFloatingPill
+							if opt and opt.SetValue then pcall(opt.SetValue,opt,false)end
+							Lib._pillWarnConfirmed=false
+							Lib:Notify({Title="Minimize Pill Hidden",Text="Re-run the script if you close the menu without a keybind.",Type="warning",Duration=4})
+						end},
+					},
+				})
+				local opt=Lib.Options and Lib.Options.ShowFloatingPill
+				if opt and opt.SetValue then
+					Lib._pillWarnConfirmed=true
+					pcall(opt.SetValue,opt,true)
+					Lib._pillWarnConfirmed=false
+				end
+				return
+			end
+			applyPillVisibility(false)
 		end})
 		menu:AddToggle("ForceMobileToggle",{Text="Force mobile toggle",Tooltip="Always shows the draggable icon button instead of the desktop pill (useful on tablets with keyboards)",Default=false,Callback=function (v)
 			Lib.ForceMobileToggle=(v==true)
-			if v then
-				local mb=Lib:CreateMobileButton()
-				if mb then mb.Visible=true end
-				if Lib.FloatingPill then Lib.FloatingPill.Visible=false end
-			else
-				if not Lib.Touch and Lib.MobileButton then Lib.MobileButton.Visible=false end
-				if not Lib.Touch and Lib.ShowPill~=false then
-					local p=Lib:CreateFloatingPill()
-					if p then p.Visible=true end
-				end
-			end
+			applyPillVisibility(Lib.ShowPill~=false)
 		end})
 		menu:AddSlider("PillSize",{Text="Pill size",Min=28,Max=64,Default=38,Suffix="px",Tooltip="Diameter of the floating pill when minimized/closed",Callback=function (v)Lib:SetPillSize(v)end})
 		menu:AddDropdown("AnimMode",{Text="Animations",Values={"Full","Fast","Off"},Default=1,Callback=function (v)Lib.AnimMode=v or "Full"end})
 		menu:AddSlider("AnimSpeed",{Text="Animation speed",Min=50,Max=200,Default=100,Suffix="%",Tooltip="Global speed multiplier for all UI animations",Callback=function (v)Lib.AnimSpeed=Clamp((tonumber(v)or 100)/100,0.5,2)end})
+		menu:AddButton({Text="Replay intro",Icon="play",Tooltip="Replays the opening loader animation",Func=function ()Lib.Visible=true if window.PlayIntro then window:PlayIntro()end end})
 		menu:AddButton({Text="Minimize window",Icon="minus",Func=function ()window:SetMinimized(true)end})
 		menu:AddButtonRow({{Text="Re-dock panels",Func=function ()
 			for _,p in pairs(Lib.Panels)do if p.Dock then p:Dock(true)end end
