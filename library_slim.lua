@@ -5215,7 +5215,61 @@ end function Lib:_BuildProfile(window)
 				end
 		end if type(setfpscap)=="function"then
 				ses:AddSlider("FpsCap",{Text="FPS cap (0 = unlimited)",Min=0,Max=240,Default=0,Callback=function (v)pcall(setfpscap,v)end})
-		end local srv=tab:AddSubTab("Server")local game_=srv:AddLeftGroupbox("Game",{Icon="gamepad-2"})local gName=game_:AddStat(nil,{Text="Game",Default="Loading..."})
+		end
+		local lic=acc:AddRightGroupbox("License",{Icon="key-round"})
+		local function readKeyInfo()
+			local ki=getgenv and getgenv().ZENTH_KEY_INFO
+			if type(ki)=="table" then return ki end
+			return nil
+		end
+		local function maskKey(k)
+			k=tostring(k or "")
+			if #k<=8 then return (k=="" and "-" or "••••") end
+			local pfx=k:match("^([^%-]+)")or k:sub(1,4)
+			local sfx=k:sub(-4)
+			return pfx.."-••••-"..sfx
+		end
+		local function formatKeyStatus(ki)
+			if not ki then return "Local / Dev",Lib.Theme.SubText end
+			if ki.expiresAt==nil then return "Lifetime",Lib.Theme.Good end
+			local rem=tonumber(ki.expiresAt)-os.time()
+			if rem<=0 then return "Expired",Lib.Theme.Bad end
+			if rem>=86400 then
+				local d=math.floor(rem/86400)
+				local h=math.floor((rem%86400)/3600)
+				return string.format("%dd %dh left",d,h),Lib.Theme.Good
+			elseif rem>=3600 then
+				local h=math.floor(rem/3600)
+				local m=math.floor((rem%3600)/60)
+				return string.format("%dh %dm left",h,m),rem<7200 and Lib.Theme.Warn or Lib.Theme.Good
+			else
+				return string.format("%dm %ds left",math.floor(rem/60),rem%60),Lib.Theme.Warn
+			end
+		end
+		local kInit=readKeyInfo()
+		local kTierTxt=(kInit and kInit.tier=="premium" and "Premium")or (kInit and "Free")or "Unverified"
+		local kTierCol=(kInit and kInit.tier=="premium" and Lib.Theme.Accent)or (kInit and Lib.Theme.Warn)or Lib.Theme.Dim
+		local kStatTxt,kStatCol=formatKeyStatus(kInit)
+		local licTier=lic:AddStat(nil,{Text="Tier",Default=kTierTxt})
+		local licStat=lic:AddStat(nil,{Text="Status",Default=kStatTxt})
+		local licCode=lic:AddStat(nil,{Text="Key",Default=kInit and maskKey(kInit.code)or "-"})
+		pcall(function ()licTier:SetValue(kTierTxt,kTierCol)licStat:SetValue(kStatTxt,kStatCol)end)
+		lic:AddButton({Text="Change Key",Icon="key-round",Tooltip="Clears your saved key (Zenth/key.txt) and closes Zenth so you can enter a new key",Func=function ()
+			Lib:Dialog({
+				Title="Change Key",
+				Text="This removes your saved key (Zenth/key.txt) and closes Zenth. Re-run the loader afterwards to enter a new key.",
+				Buttons={
+					{Text="Cancel"},
+					{Text="Change Key",Primary=true,Callback=function ()
+						if delfile and isfile and isfile("Zenth/key.txt") then pcall(delfile,"Zenth/key.txt") end
+						if getgenv then getgenv().ZENTH_KEY_INFO=nil end
+						Lib:Notify({Title="Key Cleared",Text="Re-run the loader to enter a new key.",Type="info",Duration=3})
+						task.delay(0.25,function ()if not Lib.Unloaded then Lib:Unload()end end)
+					end},
+				},
+			})
+		end})
+		local srv=tab:AddSubTab("Server")local game_=srv:AddLeftGroupbox("Game",{Icon="gamepad-2"})local gName=game_:AddStat(nil,{Text="Game",Default="Loading..."})
 		task.spawn(function ()local ok,r=pcall(function ()return Market:GetProductInfo(game.PlaceId).Name end)gName:SetValue(ok and Short(r,26)or "Unknown")end)
 		game_:AddStat(nil,{Text="Place ID",Default=tostring(game.PlaceId)})game_:AddStat(nil,{Text="Job ID",Default=Short(game.JobId~=""and game.JobId or "Studio",14)})
 		local gPlayers=game_:AddStat(nil,{Text="Players",Default="-"})local gUp=game_:AddStat(nil,{Text="Server uptime",Default="-"})
@@ -5233,7 +5287,12 @@ end function Lib:_BuildProfile(window)
 		Lib:Connect(RunService.Heartbeat,function (dt)clock=clock+dt if clock<0.5 then return end clock=0 if window.ActiveTab~=tab then return end sTime:SetValue(Clock(os.clock()-Lib.
 		StartTime))sFps:SetValue(tostring(Lib.FPS),Lib.FPS>=50 and Lib.Theme.Good or (Lib.FPS>=30 and Lib.Theme.Warn or Lib.Theme.Bad))local p=Lib:GetPing()sPing:SetValue(p..
 		" ms",p<=80 and Lib.Theme.Good or (p<=160 and Lib.Theme.Warn or Lib.Theme.Bad))teamStat:SetValue(LocalPlayer.Team and LocalPlayer.Team.Name or "None")gPlayers:SetValue(#Players:
-		GetPlayers().." / "..Players.MaxPlayers)gUp:SetValue(Clock(workspace.DistributedGameTime))end)
+		GetPlayers().." / "..Players.MaxPlayers)gUp:SetValue(Clock(workspace.DistributedGameTime))
+		local ki=readKeyInfo()
+		local kt=(ki and ki.tier=="premium" and "Premium")or (ki and "Free")or "Unverified"
+		local kc=(ki and ki.tier=="premium" and Lib.Theme.Accent)or (ki and Lib.Theme.Warn)or Lib.Theme.Dim
+		local ks,ksc=formatKeyStatus(ki)
+		licTier:SetValue(kt,kc)licStat:SetValue(ks,ksc)licCode:SetValue(ki and maskKey(ki.code)or "-")end)
 		return tab
 end
 function Lib:CreateKeyGate(opts)
