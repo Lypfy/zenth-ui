@@ -5235,7 +5235,268 @@ end function Lib:_BuildProfile(window)
 		" ms",p<=80 and Lib.Theme.Good or (p<=160 and Lib.Theme.Warn or Lib.Theme.Bad))teamStat:SetValue(LocalPlayer.Team and LocalPlayer.Team.Name or "None")gPlayers:SetValue(#Players:
 		GetPlayers().." / "..Players.MaxPlayers)gUp:SetValue(Clock(workspace.DistributedGameTime))end)
 		return tab
-end STAGE.Lib_Unload_1=function (self)
+end
+function Lib:CreateKeyGate(opts)
+	opts=type(opts)=="table" and opts or {}
+	local parent=self.Overlay or self.Gui
+	if not parent or not parent.Parent then return nil end
+	local title=tostring(opts.Title or (self.Name or "Zenth").." Key System")
+	local subtitle=tostring(opts.Subtitle or "Enter your Free (24h) or Premium key to continue.")
+	local logoUri=opts.Logo
+	local defaultKey=tostring(opts.DefaultKey or "")
+	local closed=false
+	local busy=false
+
+	local root=Sink(New("Frame",{
+		Name="ZenthKeyGate",
+		Size=UDim2.fromScale(1,1),
+		BackgroundColor3=self.Theme.Bg,
+		BackgroundTransparency=0.35,
+		ZIndex=600,
+		Parent=parent,
+	}))
+	local card=New("Frame",{
+		Name="Card",
+		AnchorPoint=Vector2.new(0.5,0.5),
+		Position=UDim2.fromScale(0.5,0.5),
+		Size=UDim2.fromOffset(390,268),
+		BackgroundTransparency=0,
+		Theme={BackgroundColor3="Surface"},
+		ZIndex=601,
+		Parent=root,
+	})
+	Corner(card,12)
+	Stroke(card,"Stroke",1,0.45)
+	AddShadow(card,12,72,0.28,8)
+	local cScale=New("UIScale",{Scale=0.92,Parent=card})
+	New("Frame",{
+		Name="TopHighlight",
+		Size=UDim2.new(1,-24,0,1),
+		Position=UDim2.fromOffset(12,0),
+		BackgroundColor3=WHITE,
+		BackgroundTransparency=0.92,
+		BorderSizePixel=0,
+		ZIndex=604,
+		Parent=card,
+	})
+
+	-- Header row
+	local head=New("Frame",{Position=UDim2.fromOffset(18,16),Size=UDim2.new(1,-36,0,42),BackgroundTransparency=1,ZIndex=602,Parent=card})
+	local iconHolder=New("Frame",{Size=UDim2.fromOffset(36,36),Position=UDim2.fromOffset(0,3),BackgroundTransparency=0,Theme={BackgroundColor3="Card"},ZIndex=602,Parent=head})
+	Corner(iconHolder,8)
+	Stroke(iconHolder,"Stroke",1,0.55)
+	local hasLogo=type(logoUri)=="string" and logoUri~=""
+	if hasLogo then
+		local li=New("ImageLabel",{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),Size=UDim2.fromOffset(26,26),BackgroundTransparency=1,Image=logoUri,ZIndex=603,Parent=iconHolder})
+		Corner(li,5)
+	else
+		Lib.Icon("key-round",18,"Accent",{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),ZIndex=603,Parent=iconHolder},"K")
+	end
+	New("TextLabel",{Text=title,Font=Lib.FontBold,TextSize=16,Position=UDim2.fromOffset(48,2),Size=UDim2.new(1,-80,0,20),TextXAlignment=LEFT,ZIndex=602,Theme={TextColor3="Text"},Parent=head})
+	New("TextLabel",{Text=subtitle,Font=Lib.Font,TextSize=11,Position=UDim2.fromOffset(48,22),Size=UDim2.new(1,-52,0,16),TextXAlignment=LEFT,TextTruncate=Enum.TextTruncate.AtEnd,ZIndex=602,Theme={TextColor3="SubText"},Parent=head})
+
+	local closeBtn=IconButton(head,"x","×",24,"Close","Bad")
+	closeBtn.Button.AnchorPoint=Vector2.new(1,0)
+	closeBtn.Button.Position=UDim2.fromScale(1,0)
+	closeBtn.Button.ZIndex=603
+
+	-- Key input + Paste button
+	local inputRow=New("Frame",{Position=UDim2.fromOffset(18,76),Size=UDim2.new(1,-36,0,38),BackgroundTransparency=1,ZIndex=602,Parent=card})
+	local boxWrap=New("Frame",{Size=UDim2.new(1,-76,1,0),BackgroundTransparency=0,Theme={BackgroundColor3="Field"},ZIndex=602,Parent=inputRow})
+	Corner(boxWrap,7)
+	local boxStroke=Stroke(boxWrap,"Stroke",1,0.45)
+	Lib.Icon("key",14,"Dim",{AnchorPoint=Vector2.new(0,0.5),Position=UDim2.new(0,11,0.5,0),ZIndex=603,Parent=boxWrap},"K")
+	local keyBox=New("TextBox",{
+		Text=defaultKey,
+		PlaceholderText="ZNTH-XXXX-XXXX-XXXX",
+		PlaceholderColor3=self.Theme.Dim,
+		Font=Lib.Font,
+		TextSize=12,
+		ClearTextOnFocus=false,
+		Position=UDim2.fromOffset(32,0),
+		Size=UDim2.new(1,-40,1,0),
+		TextXAlignment=LEFT,
+		ZIndex=603,
+		Theme={TextColor3="Text"},
+		Parent=boxWrap,
+	})
+	keyBox.Focused:Connect(function ()Tween(boxStroke,{Color=Lib.Theme.Accent,Transparency=0.25},0.12)end)
+	keyBox.FocusLost:Connect(function ()Tween(boxStroke,{Color=Lib.Theme.Stroke,Transparency=0.45},0.14)end)
+
+	local pasteBtn=New("TextButton",{
+		Text="Paste",
+		Font=Lib.FontBold,
+		TextSize=12,
+		AnchorPoint=Vector2.new(1,0),
+		Position=UDim2.fromScale(1,0),
+		Size=UDim2.fromOffset(68,38),
+		BackgroundTransparency=0,
+		Theme={BackgroundColor3="Field",TextColor3="Text"},
+		ZIndex=602,
+		Parent=inputRow,
+	})
+	Corner(pasteBtn,7)
+	Stroke(pasteBtn,"Stroke",1,0.45)
+	pasteBtn.MouseEnter:Connect(function ()Tween(pasteBtn,{BackgroundColor3=Lib.Theme.FieldHover},0.1)end)
+	pasteBtn.MouseLeave:Connect(function ()Tween(pasteBtn,{BackgroundColor3=Lib.Theme.Field},0.12)end)
+
+	-- Status message
+	local statusLbl=New("TextLabel",{
+		Text="Waiting for key...",
+		Font=Lib.Font,
+		TextSize=11,
+		Position=UDim2.fromOffset(20,122),
+		Size=UDim2.new(1,-40,0,18),
+		TextXAlignment=LEFT,
+		TextTruncate=Enum.TextTruncate.AtEnd,
+		ZIndex=602,
+		Theme={TextColor3="Dim"},
+		Parent=card,
+	})
+
+	-- Primary Verify button
+	local verifyBtn=New("TextButton",{
+		Text="Verify & Launch",
+		Font=Lib.FontBold,
+		TextSize=13,
+		Position=UDim2.fromOffset(18,148),
+		Size=UDim2.new(1,-36,0,38),
+		BackgroundTransparency=0,
+		Theme={BackgroundColor3="Accent",TextColor3="OnAccent"},
+		ZIndex=602,
+		Parent=card,
+	})
+	Corner(verifyBtn,8)
+	if AttachRipple then pcall(AttachRipple,verifyBtn)end
+
+	-- Secondary action row (Free 24h + Buy Premium)
+	local actRow=New("Frame",{Position=UDim2.fromOffset(18,196),Size=UDim2.new(1,-36,0,34),BackgroundTransparency=1,ZIndex=602,Parent=card})
+	local freeBtn=New("TextButton",{
+		Text="Get Free Key (24h)",
+		Font=Lib.FontBold,
+		TextSize=11,
+		Size=UDim2.new(0.5,-4,1,0),
+		BackgroundTransparency=0,
+		Theme={BackgroundColor3="Card",TextColor3="Text"},
+		ZIndex=602,
+		Parent=actRow,
+	})
+	Corner(freeBtn,7)
+	Stroke(freeBtn,"Stroke",1,0.5)
+	local buyBtn=New("TextButton",{
+		Text="Buy Premium",
+		Font=Lib.FontBold,
+		TextSize=11,
+		AnchorPoint=Vector2.new(1,0),
+		Position=UDim2.fromScale(1,0),
+		Size=UDim2.new(0.5,-4,1,0),
+		BackgroundTransparency=0,
+		Theme={BackgroundColor3="Card",TextColor3="Accent"},
+		ZIndex=602,
+		Parent=actRow,
+	})
+	Corner(buyBtn,7)
+	Stroke(buyBtn,"Stroke",1,0.5)
+
+	New("TextLabel",{
+		Text="Keys are bound to your device (HWID) on first activation.",
+		Font=Lib.Font,
+		TextSize=10,
+		Position=UDim2.fromOffset(18,238),
+		Size=UDim2.new(1,-36,0,16),
+		TextXAlignment=CENTER,
+		ZIndex=602,
+		Theme={TextColor3="Dim"},
+		Parent=card,
+	})
+
+	local api={}
+	function api:SetStatus(msg,kind)
+		if not statusLbl or not statusLbl.Parent then return end
+		statusLbl.Text=tostring(msg or "")
+		local col=(kind=="success" and Lib.Theme.Good) or (kind=="error" and Lib.Theme.Bad) or (kind=="warn" and Lib.Theme.Warn) or (kind=="info" and Lib.Theme.Accent) or Lib.Theme.Dim
+		statusLbl.TextColor3=col
+	end
+	function api:SetBusy(state)
+		busy=state==true
+		verifyBtn.Text=busy and "Verifying..." or "Verify & Launch"
+		verifyBtn.AutoButtonColor=not busy
+	end
+	function api:Destroy()
+		if closed then return end
+		closed=true
+		if root and root.Parent then
+			local tw=Tween(cScale,{Scale=0.92},0.16,Enum.EasingStyle.Quad,Enum.EasingDirection.In)
+			Tween(root,{BackgroundTransparency=1},0.18,Enum.EasingStyle.Quad,Enum.EasingDirection.In)
+			task.delay(0.18,function ()if root and root.Parent then pcall(function ()root:Destroy()end)end end)
+			return tw
+		end
+	end
+
+	local function doVerify()
+		if busy or closed then return end
+		local key=tostring(keyBox.Text or ""):gsub("^%s+",""):gsub("%s+$","")
+		if key=="" then
+			api:SetStatus("Please enter a key first.","warn")
+			return
+		end
+		if type(opts.OnVerify)~="function" then
+			api:SetStatus("No key server configured yet.","warn")
+			return
+		end
+		api:SetBusy(true)
+		api:SetStatus("Checking key with server...","info")
+		task.spawn(function ()
+			local okCall,okRes,msg=pcall(opts.OnVerify,key)
+			if closed then return end
+			api:SetBusy(false)
+			if okCall and okRes then
+				api:SetStatus(tostring(msg or "Key verified! Launching..."),"success")
+				task.wait(0.35)
+				api:Destroy()
+				if type(opts.OnSuccess)=="function" then pcall(opts.OnSuccess,key,msg)end
+			else
+				api:SetStatus(tostring(okCall and (msg or "Invalid key.") or okRes),"error")
+			end
+		end)
+	end
+
+	pasteBtn.Activated:Connect(function ()
+		local okC,clip=pcall(function ()if getclipboard then return getclipboard()end end)
+		if okC and type(clip)=="string" and clip~="" then
+			keyBox.Text=clip:gsub("%s+","")
+			api:SetStatus("Pasted key from clipboard.","info")
+		else
+			api:SetStatus("Clipboard is empty or unavailable.","warn")
+		end
+	end)
+	verifyBtn.Activated:Connect(doVerify)
+	freeBtn.Activated:Connect(function ()
+		if type(opts.OnGetFreeKey)=="function" then
+			pcall(opts.OnGetFreeKey,api)
+		else
+			api:SetStatus("Free key URL not configured yet.","warn")
+		end
+	end)
+	buyBtn.Activated:Connect(function ()
+		if type(opts.OnBuyPremium)=="function" then
+			pcall(opts.OnBuyPremium,api)
+		else
+			api:SetStatus("Premium store URL not configured yet.","warn")
+		end
+	end)
+	closeBtn.Button.Activated:Connect(function ()
+		api:Destroy()
+		if type(opts.OnClose)=="function" then pcall(opts.OnClose)end
+	end)
+
+	Tween(cScale,{Scale=1},0.22,Enum.EasingStyle.Back,Enum.EasingDirection.Out)
+	if defaultKey~="" and opts.AutoVerify~=false and type(opts.OnVerify)=="function" then
+		task.defer(doVerify)
+	end
+	return api
+end
+STAGE.Lib_Unload_1=function (self)
 		if self.Unloaded then return end self.Unloaded=true self:ClosePopup()if self.OnUnload then Safe(self.OnUnload)end if self.ChatObj then self.ChatObj.Alive=false end
 		for t,st in pairs(_ActiveSmoothDrags)do
 			if type(st)=="table" then
