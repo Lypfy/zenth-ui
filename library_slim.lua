@@ -35,7 +35,8 @@ FieldHover=Color3.fromRGB(53,43,39),Stroke=Color3.fromRGB(60,49,45),Text=Color3.
 FieldHover=Color3.fromRGB(35,49,40),Stroke=Color3.fromRGB(40,56,46),Text=Color3.fromRGB(222,236,227),SubText=Color3.fromRGB(135,160,144),Dim=Color3.fromRGB(88,
 109,96)},Light={Bg=Color3.fromRGB(244,245,248),Surface=Color3.fromRGB(236,238,243),Card=Color3.fromRGB(255,255,255),Field=Color3.fromRGB(230,233,240),
 FieldHover=Color3.fromRGB(218,222,232),Stroke=Color3.fromRGB(206,211,223),Text=Color3.fromRGB(28,31,40),SubText=Color3.fromRGB(88,94,110),Dim=Color3.fromRGB(140,
-146,162)},}
+146,162)},Glass={Bg=Color3.fromRGB(10,10,12),Surface=Color3.fromRGB(16,16,20),Card=Color3.fromRGB(22,22,26),Field=Color3.fromRGB(30,30,36),
+FieldHover=Color3.fromRGB(42,42,50),Stroke=Color3.fromRGB(68,70,80),Accent=Color3.fromRGB(238,240,245),OnAccent=Color3.fromRGB(14,14,18),Text=Color3.fromRGB(242,243,246),SubText=Color3.fromRGB(162,165,176),Dim=Color3.fromRGB(104,108,120)},}
 local function Merge(d,g)
 		local o={}for k,v in pairs(d)do o[k]=v end for k,v in pairs(g or {})do o[k]=v end return o
 end local function Round(n,d)local m=10^(d or 0)return math.floor(n*m+0.5)/m end local function Clamp(n,a,b)return math.max(a,math.min(b,n))end local function Lerp(a,b,t)return a+(b-a)*t end
@@ -97,7 +98,11 @@ do
 end
 function Lib:SetAccent(color)
 		local lum=0.299*color.R+0.587*color.G+0.114*color.B self:SetThemeColor("OnAccent",lum>0.55 and Color3.fromRGB(10,12,16)or Color3.new(1,1,1))self:SetThemeColor("Accent",color)
-		local w=self.MainWindow if w and w._RestyleDock then w:_RestyleDock()end
+		local w=self.MainWindow
+		if w then
+			if w._RestyleDock then w:_RestyleDock()end
+			if w.Tabs then for _,t in ipairs(w.Tabs)do if t.Rail and t.Rail.Style then t.Rail:Style(t==w.ActiveTab,true)end end end
+		end
 end Lib.Glass,Lib.GlassT={},0 function Lib:_Glass(inst,mult)
 		table.insert(self.Glass,{inst,mult or 1})inst.BackgroundTransparency=Clamp(self.GlassT*(mult or 1),0,1)
 end function Lib:SetGlass(t)
@@ -106,6 +111,16 @@ end function Lib:SetGlass(t)
 		end
 end function Lib:SetTheme(name)
 		local t=self.Themes[name]if not t then return false end for k,v in pairs(t)do self:SetThemeColor(k,v)end
+		if name=="Glass"then
+			self:SetGlass(0.24)
+			local w=self.MainWindow if w and w._RestyleDock then w:_RestyleDock()end
+		elseif self._lastTheme=="Glass"then
+			local op=self.Options and self.Options.WinOpacity and (tonumber(self.Options.WinOpacity.Value)or 0)or 0
+			self:SetGlass(op/100)
+		end
+		self._lastTheme=name
+		local w=self.MainWindow
+		if w and w.Tabs then for _,t in ipairs(w.Tabs)do if t.Rail and t.Rail.Style then t.Rail:Style(t==w.ActiveTab,true)end end end
 		if self._Tables then for _,tb in ipairs(self._Tables)do if tb._RefreshTheme then pcall(tb._RefreshTheme,tb)end end end
 		return true
 end local TextClasses={TextLabel=true,TextButton=true,TextBox=true}
@@ -223,10 +238,13 @@ end
 local X,Y=Enum.AutomaticSize.X,Enum.AutomaticSize.Y local LEFT,CENTER,RIGHT=Enum.TextXAlignment.Left,Enum.TextXAlignment.Center,Enum.TextXAlignment.Right local WHITE=Color3.new(1,1,1)
 local function Wrap(label,container,extra,minH)
 		label.TextWrapped=true label.AutomaticSize=Enum.AutomaticSize.None minH=minH or 14 local function Fit()
-				if not label.Parent then return end local h=math.max(math.ceil(label.TextBounds.Y),minH)local sx=label.Size.X
-				if label.Size.Y.Offset~=h then label.Size=UDim2.new(sx.Scale,sx.Offset,0,h)end if container and container.Parent then
-						local cs=container.Size container.Size=UDim2.new(cs.X.Scale,cs.X.Offset,0,h+(extra or 0))
-				end
+				if setthreadidentity then pcall(setthreadidentity,8)end
+				pcall(function ()
+						if not label.Parent then return end local h=math.max(math.ceil(label.TextBounds.Y),minH)local sx=label.Size.X
+						if label.Size.Y.Offset~=h then label.Size=UDim2.new(sx.Scale,sx.Offset,0,h)end if container and container.Parent then
+								local cs=container.Size container.Size=UDim2.new(cs.X.Scale,cs.X.Offset,0,h+(extra or 0))
+						end
+				end)
 		end label:GetPropertyChangedSignal("TextBounds"):Connect(Fit)label:GetPropertyChangedSignal("AbsoluteSize"):Connect(Fit)label:GetPropertyChangedSignal("Text"):Connect(function ()task.defer(Fit)end)Fit()task.defer(Fit)
 end function Lib.KnobOn()
 		local c=Lib.Theme.Accent return (0.299*c.R+0.587*c.G+0.114*c.B)>0.6 and Lib.Theme.OnAccent or WHITE
@@ -443,7 +461,7 @@ end STAGE.Lib__NewPanel_1=function (self,name,frame,startShown)
 					self._restAbsSz=frame.AbsoluteSize
 					self._restBg=self._keepTransparent and 1 or Clamp(Lib.GlassT,0,1)
 					self._restSt=st and st.Transparency or 0
-					self._restBlur=blur and blur.ImageTransparency or 0.55
+					self._restBlur=blur and blur.ImageTransparency or 0.22
 				end
 				CancelTweens()
 				if instant or AnimDur(0.2)<=0 then
@@ -456,7 +474,7 @@ end STAGE.Lib__NewPanel_1=function (self,name,frame,startShown)
 				local openScale=pillPos and (base*0.16)or (base*0.92)
 				local restBg=self._restBg or 0
 				local restSt=self._restSt or 0
-				local restBlur=self._restBlur or 0.55
+				local restBlur=self._restBlur or 0.22
 				self._animating=true
 				if want then
 					if not frame.Visible then
@@ -511,7 +529,18 @@ Lib:Connect(UIS.InputBegan,function (input)if UIS:GetFocusedTextBox()then return
 STAGE.Lib__ApplyScale_1=function (self,s)
 		local w=self.MainWindow local old,cx,cy=self.Scale,nil,nil if w and w.Main then
 				local p=w.Main.Position cx,cy=p.X.Offset+w.W*old/2,p.Y.Offset+(w.Minimized and 46 or w.H)*old/2
-		end self.Scale=Clamp(tonumber(s)or 1,0.5,1.5)for _,p in pairs(self.Panels)do p.Scale.Scale=self.Scale end if w then
+		end self.Scale=Clamp(tonumber(s)or 1,0.5,1.5)for _,p in pairs(self.Panels)do p.Scale.Scale=self.Scale end
+		if self._Modals then
+			for i=#self._Modals,1,-1 do
+				local m=self._Modals[i]
+				if not m or not m.Gui or not m.Gui.Parent then table.remove(self._Modals,i)
+				else
+					if m.ApplyScale then pcall(m.ApplyScale,m,self.Scale)end
+					if m.DockedSide and m.PlaceDocked then pcall(m.PlaceDocked,m,m.DockedSide,false)end
+				end
+			end
+		end
+		if w then
 				w:_Fit()if cx then
 						local hh=w.Minimized and 46 or w.H w.Main.Position=UDim2.fromOffset(cx-w.W*self.Scale/2,cy-hh*self.Scale/2)w:Clamp(true)
 				end for _,p in pairs(self.Panels)do if p.Side then self:_Place(p)end end
@@ -523,9 +552,9 @@ local function AddShadow(target,radius,spread,trans,offsetY)
 	if not target or not target.Parent then return nil end
 	if target.ZIndex<2 then target.ZIndex=2 end
 	local w=target.Size.X.Offset
-	if not spread then spread=(w>0 and w<340)and 64 or ((w>=600)and 110 or 88)end
-	trans=trans or 0.55
-	offsetY=offsetY or 4
+	if not spread then spread=(w>0 and w<340)and 72 or ((w>=600)and 128 or 100)end
+	trans=trans or 0.22
+	offsetY=offsetY or 6
 	local sh=Instance.new("Frame")
 	sh.Name=target.Name.."_Shadow"
 	sh.BackgroundTransparency=1
@@ -635,12 +664,33 @@ Lib.Elements,Lib.Window,Lib.Tab,Lib.SubTab,Lib.Groupbox=Elements,Window,Tab,SubT
 		if not compact then
 				b.Label=New("TextLabel",{Text=text,Font=Lib.Font,TextSize=12,Size=UDim2.new(1,-38,1,0),Position=UDim2.fromOffset(34,0),TextXAlignment=LEFT,ZIndex=4,
 				TextTruncate=Enum.TextTruncate.AtEnd,Theme={TextColor3="SubText"},Parent=b.Button})
-		end b.Active=false function b:Style(active)
+		end b.Active=false b._iconBasePos=b.Icon.Position b._iconBumpGen=0 function b:Style(active,instant)
+				local becameActive=(active==true and self.Active~=true)
 				self.Active=active
 				if self.Label then self.Label.Font=active and Lib.FontBold or Lib.Font end
 				Tween(self.Fill,{BackgroundTransparency=1},0.10)
-				Tint(self.Icon,active and Lib.Theme.Accent or Lib.Theme.Dim,0.14)
-				if self.Label then Tween(self.Label,{TextColor3=active and Lib.Theme.Text or Lib.Theme.SubText},0.14)end
+				if instant then
+					Tint(self.Icon,active and Lib.Theme.Accent or Lib.Theme.Dim,0.01)
+					if self.Label then self.Label.TextColor3=active and Lib.Theme.Text or Lib.Theme.SubText end
+					if self._iconBasePos then self.Icon.Position=self._iconBasePos end
+				else
+					Tint(self.Icon,active and Lib.Theme.Accent or Lib.Theme.Dim,0.16)
+					if self.Label then Tween(self.Label,{TextColor3=active and Lib.Theme.Text or Lib.Theme.SubText},0.16)end
+					if becameActive and self.Icon and self.Icon.Parent and AnimDur(0.1)>0 then
+						local base=self._iconBasePos or self.Icon.Position
+						local curX=self.Icon.Position.X
+						local basePos=UDim2.new(curX.Scale,curX.Offset,base.Y.Scale,base.Y.Offset)
+						self._iconBasePos=basePos
+						self._iconBumpGen=(self._iconBumpGen or 0)+1
+						local gen=self._iconBumpGen
+						Tween(self.Icon,{Position=UDim2.new(basePos.X.Scale,basePos.X.Offset,basePos.Y.Scale,basePos.Y.Offset+2.5)},0.08,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
+						task.delay(AnimDur(0.08),function ()
+							if self.Icon and self.Icon.Parent and self._iconBumpGen==gen then
+								Tween(self.Icon,{Position=basePos},0.18,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
+							end
+						end)
+					end
+				end
 		end b.Button.MouseEnter:Connect(function ()if not b.Active then Tween(b.Fill,{BackgroundTransparency=0.68},0.08)if b.Label then Tween(b.Label,{TextColor3=Lib.Theme.Text},0.08)end end end)
 		b.Button.MouseLeave:Connect(function ()if not b.Active then Tween(b.Fill,{BackgroundTransparency=1},0.10)if b.Label then Tween(b.Label,{TextColor3=Lib.Theme.SubText},0.10)end end end)return b
 end local function Chip(parent,icon,text,order)
@@ -695,7 +745,15 @@ end STAGE.Lib_CreateWindow_1=function (self,cfg)
 		win.SideDiv=New("Frame",{Size=UDim2.new(0,1,1,0),Position=UDim2.fromOffset(SW,0),BackgroundTransparency=0.48,Theme={BackgroundColor3="Stroke"},Parent=main})
 		win.SideLabels={}win.SideBtns={}win.SideCollapsed=compact
 		local brand=New("Frame",{Size=UDim2.new(1,0,0,50),BackgroundTransparency=1,Parent=side})win.Brand=brand
-		local dragOpts={Check=function ()return not win.Locked end,Momentum=true,OnMove=function ()win.Dragged=true end,OnEnd=function ()win:Clamp()end}self:MakeDraggable(brand,main,dragOpts)
+		local function SyncDockedModals()
+			if not Lib._Modals then return end
+			for i=#Lib._Modals,1,-1 do
+				local m=Lib._Modals[i]
+				if not m or not m.Gui or not m.Gui.Parent then table.remove(Lib._Modals,i)
+				elseif m.DockedSide and m.PlaceDocked then pcall(m.PlaceDocked,m,m.DockedSide,false)end
+			end
+		end
+		local dragOpts={Check=function ()return not win.Locked end,Momentum=true,OnMove=function ()win.Dragged=true SyncDockedModals()end,OnEnd=function ()win:Clamp()SyncDockedModals()end}self:MakeDraggable(brand,main,dragOpts)
 		local isCustomLogo=(type(cfg.Icon)=="string"and(cfg.Icon:find("rbxasset")~=nil or cfg.Icon:find("^http")~=nil))or (cfg.LogoTint==false)
 		local logoSz=isCustomLogo and 22 or 19
 		win.Logo=Lib.Icon(cfg.Icon,logoSz,isCustomLogo and nil or "Accent",{AnchorPoint=Vector2.new(0.5,0.5),Position=win.Compact and UDim2.fromScale(0.5,0.5)or UDim2.new(0,22,0.5,0),Parent=brand},
@@ -710,14 +768,73 @@ end STAGE.Lib_CreateWindow_1=function (self,cfg)
 				Corner(win.Logo,5)
 		end
 		if not win.Compact then
-				win.BrandLabel=New("TextLabel",{Text=cfg.Title,Font=Lib.FontBold,TextSize=14,Size=UDim2.new(1,-48,1,0),Position=UDim2.fromOffset(38,0),TextXAlignment=LEFT,
+				win.BrandLabel=New("TextLabel",{Text="",Font=Lib.FontBold,TextSize=18,TextColor3=WHITE,Size=UDim2.new(1,-46,1,0),Position=UDim2.fromOffset(38,0),TextXAlignment=LEFT,
 				TextTruncate=Enum.TextTruncate.AtEnd,Parent=brand})
+				for i=#Lib.Registry,1,-1 do
+					local r=Lib.Registry[i]
+					if r and r[1]==win.BrandLabel and r[2]=="TextColor3"then table.remove(Lib.Registry,i)end
+				end
+				win.BrandLabel.TextColor3=WHITE
+				local bGrad=New("UIGradient",{Rotation=0,Color=ColorSequence.new({
+					ColorSequenceKeypoint.new(0,Color3.fromRGB(255,255,255)),
+					ColorSequenceKeypoint.new(0.20,Color3.fromRGB(255,255,255)),
+					ColorSequenceKeypoint.new(0.38,Color3.fromRGB(120,120,128)),
+					ColorSequenceKeypoint.new(0.50,Color3.fromRGB(18,18,22)),
+					ColorSequenceKeypoint.new(0.62,Color3.fromRGB(120,120,128)),
+					ColorSequenceKeypoint.new(0.80,Color3.fromRGB(255,255,255)),
+					ColorSequenceKeypoint.new(1,Color3.fromRGB(255,255,255)),
+				}),Offset=Vector2.new(0,0),Parent=win.BrandLabel})
+				win.BrandGrad=bGrad
+				local gradConn=nil
+				gradConn=RunService.RenderStepped:Connect(function ()
+					if not win.BrandLabel or not win.BrandLabel.Parent or not bGrad.Parent then
+						if gradConn then gradConn:Disconnect()gradConn=nil end
+						return
+					end
+					-- Slow organic wandering rotation + elliptical drift (white base, wider dark gradient band)
+					local t=os.clock()
+					local rot=(t*16+math.sin(t*0.31)*42+math.cos(t*0.19)*28)%360
+					local ox=math.sin(t*0.43)*0.48+math.cos(t*0.23)*0.18
+					local oy=math.cos(t*0.37)*0.42+math.sin(t*0.17)*0.16
+					bGrad.Rotation=rot
+					bGrad.Offset=Vector2.new(ox,oy)
+				end)
+				task.spawn(function ()
+					local lbl=win.BrandLabel
+					local function alive()return lbl and lbl.Parent and Lib.Gui and Lib.Gui.Parent end
+					local function waitSafe(sec)
+						local stop=os.clock()+sec
+						while os.clock()<stop do
+							if not alive()then return false end
+							task.wait(0.05)
+						end
+						return alive()
+					end
+					while alive() do
+						local full=tostring(win.Cfg and win.Cfg.Title or cfg.Title or "Zenth")
+						-- Type forward
+						for i=1,#full do
+							if not alive()then return end
+							lbl.Text=full:sub(1,i)
+							if not waitSafe(0.11)then return end
+						end
+						-- Hold ~10s while gradient sweeps across the completed title
+						if not waitSafe(10.0)then return end
+						-- Delete backward
+						for i=#full-1,0,-1 do
+							if not alive()then return end
+							lbl.Text=full:sub(1,i)
+							if not waitSafe(0.08)then return end
+						end
+						if not waitSafe(0.45)then return end
+					end
+				end)
 				table.insert(win.SideLabels,win.BrandLabel)
 		end if win.Compact then Lib:AddTooltip(brand,cfg.Title)end
 		-- Shared-element sliding pill indicator for active sidebar tab
 		win.SideIndicator=New("Frame",{Name="SideIndicator",Position=UDim2.fromOffset(8,70),Size=UDim2.new(1,-16,0,H(30)),BackgroundTransparency=0.25,ZIndex=1,Visible=false,Theme={BackgroundColor3="Field"},Parent=side})
 		Corner(win.SideIndicator,6)Stroke(win.SideIndicator,"Stroke",1,0.55)
-		win.TabList=New("Frame",{Position=UDim2.fromOffset(8,52),Size=UDim2.new(1,-16,1,-116),BackgroundTransparency=1,ZIndex=2,Parent=side})
+		win.TabList=New("Frame",{Position=UDim2.fromOffset(8,52),Size=UDim2.new(1,-16,1,-146),BackgroundTransparency=1,ZIndex=2,Parent=side})
 		List(win.TabList,2)
 		if not win.Compact then
 			local gLbl=New("TextLabel",{Text="MAIN",Font=Lib.FontBold,TextSize=9,Size=UDim2.new(1,0,0,14),LayoutOrder=0,TextXAlignment=LEFT,ZIndex=3,Theme={TextColor3="Dim"},Parent=win.TabList})
@@ -725,6 +842,13 @@ end STAGE.Lib_CreateWindow_1=function (self,cfg)
 		end
 		win.Bottom=New("Frame",{AnchorPoint=Vector2.new(0,1),Position=UDim2.new(0,8,1,-8),Size=UDim2.new(1,-16,0,0),AutomaticSize=Y,BackgroundTransparency=1,ZIndex=2,Parent=side})
 		List(win.Bottom,5,Enum.FillDirection.Vertical,Enum.HorizontalAlignment.Left,Enum.VerticalAlignment.Bottom)
+		local function SyncBottomIndicator()
+			if win._MoveSideIndicator and win.ActiveTab and win.ActiveTab.Rail and win.ActiveTab.Rail.Button and win.ActiveTab.Rail.Button.Parent==win.Bottom then
+				win._MoveSideIndicator(win,win.ActiveTab,true)
+			end
+		end
+		win.Bottom:GetPropertyChangedSignal("AbsolutePosition"):Connect(SyncBottomIndicator)
+		win.Bottom:GetPropertyChangedSignal("AbsoluteSize"):Connect(SyncBottomIndicator)
 		local me=New("TextButton",{Name="Profile",Text="",Size=UDim2.new(1,0,0,H(38)),LayoutOrder=99,Parent=win.Bottom})
 		New("Frame",{Size=UDim2.new(1,0,0,1),Position=UDim2.fromOffset(0,-4),BackgroundTransparency=0.45,Theme={BackgroundColor3="Stroke"},Parent=me})
 		win.MeFill=New("Frame",{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Theme={BackgroundColor3="Field"},Parent=me})Corner(win.MeFill,6)
@@ -892,10 +1016,72 @@ function Window:SetLocked(s)self.Locked=s and true or false end function Window:
 end function Window:_Relayout()
 		local one=self.Pages.AbsoluteSize.X<440 if one==self.OneCol then return end self.OneCol=one for _,t in ipairs(self.Tabs)do for _,s in ipairs(t.Subs)do s:_SetColumns(one)end end
 end function Window:SetTitle(t)self.Cfg.Title=t if self.BrandLabel then self.BrandLabel.Text=t end Lib.Name=t self:_UpdateSub()end
-function Window:SetSubtitle(t)self.Cfg.Subtitle=t self:_UpdateSub()end STAGE.Window__UpdateSub_1=function (self)
+function Window:SetSubtitle(t)self.Cfg.Subtitle=t self:_UpdateSub()end
+local function FadeTextLTR(label,newText,baseY,dur)
+	if not label or not label.Parent then return end
+	local gen=(label:GetAttribute("_ltrGen")or 0)+1
+	label:SetAttribute("_ltrGen",gen)
+	local grad=label:FindFirstChild("_LTRFade")
+	local d=AnimDur(dur or 0.28)
+	local basePos=UDim2.fromOffset(14,baseY)
+	label.Text=newText
+	label.TextTransparency=0
+	if d<=0 or newText=="" then
+		label.Position=basePos
+		if grad then grad.Enabled=false end
+		return
+	end
+	if not grad then
+		grad=Instance.new("UIGradient")
+		grad.Name="_LTRFade"
+		grad.Rotation=0
+		grad.Parent=label
+	end
+	local feather=0.14
+	local function applyWipe(edge)
+		local v0=Clamp((0-(edge-feather))/(2*feather),0,1)
+		local v1=Clamp((1-(edge-feather))/(2*feather),0,1)
+		local pts={NumberSequenceKeypoint.new(0,v0)}
+		local a=edge-feather
+		local b=edge+feather
+		if a>0.002 and a<0.996 then
+			table.insert(pts,NumberSequenceKeypoint.new(a,0))
+		end
+		if b>0.004 and b<0.998 and b>(pts[#pts].Time+0.002) then
+			table.insert(pts,NumberSequenceKeypoint.new(b,1))
+		end
+		table.insert(pts,NumberSequenceKeypoint.new(1,v1))
+		grad.Transparency=NumberSequence.new(pts)
+	end
+	-- Start fully hidden on the left (pure smooth fade-in, no slide/bounce)
+	label.Position=basePos
+	applyWipe(-feather)
+	grad.Enabled=true
+	local startAt=os.clock()
+	local conn
+	conn=RunService.Heartbeat:Connect(function ()
+		if not label.Parent or label:GetAttribute("_ltrGen")~=gen then
+			if conn then conn:Disconnect()end
+			return
+		end
+		local t=Clamp((os.clock()-startAt)/d,0,1)
+		-- easeOutQuad
+		local eased=1-(1-t)^2
+		local lw=math.max(label.AbsoluteSize.X,1)
+		local maxT=Clamp((label.TextBounds.X/lw),0.18,1)
+		local edge=Lerp(-feather,maxT+feather,eased)
+		applyWipe(edge)
+		if t>=1 then
+			conn:Disconnect()
+			label.Position=basePos
+			grad.Enabled=false
+		end
+	end)
+end
+STAGE.Window__UpdateSub_1=function (self)
 		local tab=self.ActiveTab
 		local sub=tab and tab.ActiveSub
-		self.TitleLabel.Text=tab and tab.Name or ""
+		local titleText=tab and tab.Name or ""
 		local subText=""
 		if sub and sub.Name and sub.Name~="" and (tab and #tab.Subs>1)then
 			subText=sub.Name
@@ -904,7 +1090,20 @@ function Window:SetSubtitle(t)self.Cfg.Subtitle=t self:_UpdateSub()end STAGE.Win
 		elseif sub and sub.Name and sub.Name~=""then
 			subText=sub.Name
 		end
-		self.SubLabel.Text=subText
+		if self._lastTitleText==nil then
+			self._lastTitleText=titleText
+			self.TitleLabel.Text=titleText
+		elseif self._lastTitleText~=titleText then
+			self._lastTitleText=titleText
+			FadeTextLTR(self.TitleLabel,titleText,7,0.45)
+		end
+		if self._lastSubText==nil then
+			self._lastSubText=subText
+			self.SubLabel.Text=subText
+		elseif self._lastSubText~=subText then
+			self._lastSubText=subText
+			FadeTextLTR(self.SubLabel,subText,25,0.40)
+		end
 end Window._UpdateSub=STAGE.Window__UpdateSub_1 function Window:_LayoutDock()
 		if self.DockTitle and self.DockTitle:IsA("TextLabel")then self.DockTitle.Visible=not self.Compact end for _,b in ipairs(self.PanelButtons)do b:Layout(nil,self.Compact)end
 end function Window:_RestyleDock()for _,b in ipairs(self.PanelButtons)do b:Style(b.Active)end end STAGE.Window__AddPanelButton_1=function (self,panel,icon,label,tip)
@@ -922,13 +1121,14 @@ end function Window:_RestyleDock()for _,b in ipairs(self.PanelButtons)do b:Style
 		end return b
 end Window._AddPanelButton=STAGE.Window__AddPanelButton_1 local MoveSubIndicator STAGE.Window_AddTab_1=function (self,name,icon,hidden)
 		local isSys=(name=="Settings")
-		local order=isSys and 90 or (#self.Tabs+1)
-		if isSys and not self.Compact and not self.TabList:FindFirstChild("SysTabHeader") then
-			local sep=New("Frame",{Name="SysTabSep",Size=UDim2.new(1,0,0,1),LayoutOrder=88,BackgroundTransparency=0.55,Theme={BackgroundColor3="Stroke"},Parent=self.TabList})
-			local sh=New("TextLabel",{Name="SysTabHeader",Text="SYSTEM",Font=Lib.FontBold,TextSize=9,Size=UDim2.new(1,0,0,14),LayoutOrder=89,TextXAlignment=LEFT,ZIndex=3,Theme={TextColor3="Dim"},Parent=self.TabList})
-			Pad(sh,8,4,0,0)if self.SideLabels then table.insert(self.SideLabels,sh)end
+		local mainCount=0
+		for _,t in ipairs(self.Tabs)do if t.Name~="Settings"then mainCount+=1 end end
+		local order=isSys and 90 or (mainCount+1)
+		local railParent=isSys and self.Bottom or self.TabList
+		if isSys and not self.Bottom:FindFirstChild("SysTabSep") then
+			New("Frame",{Name="SysTabSep",Size=UDim2.new(1,0,0,1),LayoutOrder=89,BackgroundTransparency=0.55,Theme={BackgroundColor3="Stroke"},Parent=self.Bottom})
 		end
-		local tab=setmetatable({Window=self,Name=name,Subs={},Default=nil,ActiveSub=nil,Hidden=hidden,_subGen=0},Tab)tab.Rail=SideButton(self.TabList,icon or "circle",name,order,self.Compact)
+		local tab=setmetatable({Window=self,Name=name,Subs={},Default=nil,ActiveSub=nil,Hidden=hidden,_subGen=0},Tab)tab.Rail=SideButton(railParent,icon or "circle",name,order,self.Compact)
 		if tab.Rail.Label and self.SideLabels then table.insert(self.SideLabels,tab.Rail.Label)end
 		if hidden then tab.Rail.Button.Visible=false end
 		if not hidden then Lib:AddTooltip(tab.Rail.Button,function ()return (self.Compact or self.SideCollapsed)and name or nil end)end
@@ -939,7 +1139,7 @@ end Window._AddPanelButton=STAGE.Window__AddPanelButton_1 local MoveSubIndicator
 		tab.PillHolder=New("ScrollingFrame",{Name="PillScroll_"..name,Size=UDim2.fromScale(1,1),BackgroundTransparency=1,BorderSizePixel=0,ClipsDescendants=true,Visible=false,ScrollBarThickness=0,ScrollingDirection=Enum.ScrollingDirection.X,AutomaticCanvasSize=Enum.AutomaticSize.X,CanvasSize=UDim2.new(),ElasticBehavior=Enum.ElasticBehavior.WhenScrollable,Parent=self.SubBar})
 		List(tab.PillHolder,18,Enum.FillDirection.Horizontal,Enum.HorizontalAlignment.Left,Enum.VerticalAlignment.Top)
 		tab.PillHolder:GetPropertyChangedSignal("CanvasPosition"):Connect(function ()
-			if tab.ActiveSub then MoveSubIndicator(tab,tab.ActiveSub,true) end
+			if tab.ActiveSub and os.clock()>=(tab._subIndAnimUntil or 0) then MoveSubIndicator(tab,tab.ActiveSub,true) end
 		end)
 		-- Smooth mouse-wheel horizontal scrolling with zero visible scrollbar
 		tab.PillHolder.InputChanged:Connect(function (i)
@@ -956,11 +1156,15 @@ end Window._AddPanelButton=STAGE.Window__AddPanelButton_1 local MoveSubIndicator
 		if not self.ActiveTab and not hidden then self:SelectTab(tab)end return tab
 end Window.AddTab=STAGE.Window_AddTab_1
 function Window:AddSidebarButton(label,icon,order,callback,tooltip)
-	if not self.Compact and not self.Bottom:FindFirstChild("SysHeader") then
-		local sh=New("TextLabel",{Name="SysHeader",Text="TOOLS",Font=Lib.FontBold,TextSize=9,Size=UDim2.new(1,0,0,14),LayoutOrder=90,TextXAlignment=LEFT,ZIndex=3,Theme={TextColor3="Dim"},Parent=self.Bottom})
+	if not self.TabList:FindFirstChild("ToolsSep") then
+		local sepWrap=New("Frame",{Name="ToolsSep",Size=UDim2.new(1,0,0,10),LayoutOrder=48,BackgroundTransparency=1,Parent=self.TabList})
+		New("Frame",{Position=UDim2.new(0,0,0.5,0),Size=UDim2.new(1,0,0,1),BackgroundTransparency=0.55,Theme={BackgroundColor3="Stroke"},Parent=sepWrap})
+	end
+	if not self.Compact and not self.TabList:FindFirstChild("SysHeader") then
+		local sh=New("TextLabel",{Name="SysHeader",Text="TOOLS",Font=Lib.FontBold,TextSize=9,Size=UDim2.new(1,0,0,14),LayoutOrder=49,TextXAlignment=LEFT,ZIndex=3,Theme={TextColor3="Dim"},Parent=self.TabList})
 		Pad(sh,8,0,0,0)if self.SideLabels then table.insert(self.SideLabels,sh)end
 	end
-	local btn=New("TextButton",{Name="Sidebar"..tostring(label):gsub("%s+",""),Text="",Size=UDim2.new(1,0,0,H(28)),LayoutOrder=order or 95,BackgroundTransparency=1,Theme={BackgroundColor3="Field"},Parent=self.Bottom})
+	local btn=New("TextButton",{Name="Sidebar"..tostring(label):gsub("%s+",""),Text="",Size=UDim2.new(1,0,0,H(28)),LayoutOrder=order or 95,BackgroundTransparency=1,Theme={BackgroundColor3="Field"},Parent=self.TabList})
 	Corner(btn,6)
 	local ic=Lib.Icon(icon or "circle",14,"Dim",{AnchorPoint=Vector2.new(0.5,0.5),Position=self.Compact and UDim2.fromScale(0.5,0.5)or UDim2.new(0,18,0.5,0),ZIndex=2,Parent=btn},tostring(label):sub(1,1):upper())
 	local tl=nil
@@ -1091,7 +1295,7 @@ function Window:SetSidebarCollapsed(state,instant)
 	if delayW>0 then task.delay(AnimDur(delayW),runWidth)else runWidth()end
 end
 function Window:ToggleSidebar()self:SetSidebarCollapsed(not self.SideCollapsed)end
-STAGE.Window__UpdateSubBar_1=function (self)
+STAGE.Window__UpdateSubBar_1=function (self,skipIndSnap)
 		local tab=self.ActiveTab local multi=tab~=nil and #tab.Subs>1 local top=multi and 82 or 52 self.SubBar.Visible=multi and not self.Minimized
 		if self.HeaderDiv then self.HeaderDiv.Visible=not self.Minimized end
 		local anyCollapse=false
@@ -1109,7 +1313,7 @@ STAGE.Window__UpdateSubBar_1=function (self)
 			t.PillHolder.Size=UDim2.new(1,-rightReserve,1,0)
 			if t.SubIndicator then t.SubIndicator.Visible=(t==tab and multi and not self.Minimized)end
 		end
-		if tab and tab.ActiveSub and multi then task.defer(function ()MoveSubIndicator(tab,tab.ActiveSub,true)end) end
+		if not skipIndSnap and tab and tab.ActiveSub and multi and os.clock()>=(tab._subIndAnimUntil or 0) then task.defer(function ()if os.clock()>=(tab._subIndAnimUntil or 0) then MoveSubIndicator(tab,tab.ActiveSub,true)end end) end
 end Window._UpdateSubBar=STAGE.Window__UpdateSubBar_1
 local function StaggerSub(sub)
 	if not sub or not sub.Groupboxes or AnimDur(0.1)<=0 then return end
@@ -1156,6 +1360,7 @@ MoveSideIndicator=function (win,tab,instant)
 	end
 	if b.AbsoluteSize.Y>0 then Apply()else task.defer(Apply)end
 end
+Window._MoveSideIndicator=MoveSideIndicator
 MoveSubIndicator=function (tab,sub,instant)
 	local ind=tab and tab.SubIndicator
 	local sb=tab and tab.Window and tab.Window.SubBar
@@ -1196,10 +1401,19 @@ MoveSubIndicator=function (tab,sub,instant)
 		ind.Visible=(tab==tab.Window.ActiveTab and #tab.Subs>1 and not tab.Window.Minimized)
 		local tgtPos=UDim2.new(0,vl,1,-2)
 		local tgtSz=UDim2.fromOffset(vw,2)
-		if instant then
+		if tab._subIndTw then pcall(function ()tab._subIndTw:Cancel()end)tab._subIndTw=nil end
+		if instant or not ind.Visible then
+			tab._subIndAnimUntil=0
 			ind.Position=tgtPos ind.Size=tgtSz
 		else
-			Tween(ind,{Position=tgtPos,Size=tgtSz},0.20,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+			local dur=AnimDur(0.30)
+			if dur<=0 then
+				tab._subIndAnimUntil=0
+				ind.Position=tgtPos ind.Size=tgtSz
+			else
+				tab._subIndAnimUntil=os.clock()+dur+0.02
+				tab._subIndTw=Tween(ind,{Position=tgtPos,Size=tgtSz},0.30,Enum.EasingStyle.Back,Enum.EasingDirection.Out)
+			end
 		end
 	end
 	if sub.Pill.AbsoluteSize.X>0 then Apply()else task.defer(Apply)end
@@ -1274,12 +1488,41 @@ end function Tab:Show()self.Window:SelectTab(self)end  function Window:Goto(gb,r
 		task.spawn(function ()task.wait(0.12)if not row.Parent then return end local sc=tab.Scroll local y=row.AbsolutePosition.Y-sc.AbsolutePosition.Y+sc.CanvasPosition.Y-28 Tween(sc,
 		{CanvasPosition=Vector2.new(0,math.max(0,y))},0.25)local hl=New("Frame",{Size=UDim2.new(1,10,1,6),Position=UDim2.fromOffset(-5,-3),BackgroundTransparency=0.7,
 		ZIndex=0,Theme={BackgroundColor3="Accent"},Parent=row})Corner(hl,4)Tween(hl,{BackgroundTransparency=1},1.4)task.delay(1.5,function ()hl:Destroy()end)end)
-end function Lib:CreateFloatingPill()
+end function Lib:SetPillSize(sz)
+		local s=Clamp(math.floor((tonumber(sz)or 38)+0.5),28,64)
+		self.PillSize=s
+		local pill=self.FloatingPill
+		if not pill or not pill.Parent then return end
+		pill.Size=UDim2.fromOffset(s,s)
+		local c=pill:FindFirstChildOfClass("UICorner")
+		if c then c.CornerRadius=UDim.new(0,math.floor(s/2))end
+		local pImg=pill:FindFirstChildOfClass("ImageLabel")or pill:FindFirstChildOfClass("TextLabel")
+		if pImg then
+			local isCustom=(self._pillIsCustom==true)
+			local logoSz=isCustom and math.floor(s*0.68+0.5)or math.floor(s*0.48+0.5)
+			pImg.Size=UDim2.fromOffset(logoSz,logoSz)
+			if isCustom then
+				local ic=pImg:FindFirstChildOfClass("UICorner")
+				if ic then ic.CornerRadius=UDim.new(0,math.floor(logoSz/2))end
+			end
+		end
+		local gSz=self.Gui and self.Gui.AbsoluteSize or GetViewport()
+		if gSz.X>0 and gSz.Y>0 then
+			if type(self._pillSnapToEdge)=="function" then
+				self._pillSnapToEdge()
+			else
+				local p=pill.Position
+				pill.Position=UDim2.fromOffset(Clamp(p.X.Offset,10,math.max(10,gSz.X-s-10)),Clamp(p.Y.Offset,12,math.max(12,gSz.Y-s-12)))
+			end
+		end
+end
+function Lib:CreateFloatingPill()
 		if self.FloatingPill and self.FloatingPill.Parent then return self.FloatingPill end
 		local gSz=self.Gui.AbsoluteSize
 		if gSz.X<=0 then gSz=GetViewport()end
 		local win=self.MainWindow
-		local pillSz=38
+		local pillSz=Clamp(math.floor((tonumber(self.PillSize)or 38)+0.5),28,64)
+		self.PillSize=pillSz
 		local topY=15
 		local startX=math.min(math.max(196,math.floor(gSz.X*0.145)),math.max(10,gSz.X-pillSz-12))
 		local savedLayout=self:_GetUiLayout()
@@ -1288,11 +1531,12 @@ end function Lib:CreateFloatingPill()
 			topY=Clamp(tonumber(savedLayout.pill.y),12,math.max(12,gSz.Y-pillSz-12))
 		end
 		local pill=New("TextButton",{Name="FloatingPill",Text="",AutoButtonColor=false,Size=UDim2.fromOffset(pillSz,pillSz),Position=UDim2.fromOffset(startX,topY),BackgroundTransparency=0,ZIndex=30,Visible=self.ShowPill~=false,Theme={BackgroundColor3="Surface"},Parent=self.Gui})
-		Corner(pill,math.floor(pillSz/2))local pst=Stroke(pill,"Stroke",1,0.52)self:_Glass(pill,0.92)AddShadow(pill,math.floor(pillSz/2),30,0.55,3)
+		Corner(pill,math.floor(pillSz/2))local pst=Stroke(pill,"Stroke",1,0.52)self:_Glass(pill,0.92)AddShadow(pill,math.floor(pillSz/2),36,0.25,4)
 		local pScale=New("UIScale",{Scale=1,Parent=pill})
 		local pIco=win and win.Cfg.Icon or "sparkles"
 		local pCustom=(type(pIco)=="string"and(pIco:find("rbxasset")~=nil or pIco:find("^http")~=nil))or (win and win.Cfg.LogoTint==false)
-		local logoSz=pCustom and 26 or 18
+		self._pillIsCustom=pCustom
+		local logoSz=pCustom and math.floor(pillSz*0.68+0.5)or math.floor(pillSz*0.48+0.5)
 		local pImg=Lib.Icon(pIco,logoSz,pCustom and nil or "Accent",{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),ZIndex=32,Parent=pill},"Z")
 		if pCustom and pImg then
 			pImg.ImageColor3=WHITE
@@ -1302,22 +1546,35 @@ end function Lib:CreateFloatingPill()
 			end
 			Corner(pImg,math.floor(logoSz/2))
 		end
+		local pillSnapTw=nil
 		local function SnapToEdge()
 			if not pill.Parent then return end
+			local ds=Lib._ActiveSmoothDrags and Lib._ActiveSmoothDrags[pill]
+			if ds and ds.conn then pcall(function ()ds.conn:Disconnect()end)ds.conn=nil end
+			if pillSnapTw then pcall(function ()pillSnapTw:Cancel()end)pillSnapTw=nil end
 			local gAbs=self.Gui.AbsolutePosition
 			local v=self.Gui.AbsoluteSize
-			local p=pill.AbsolutePosition-gAbs
-			local s=pill.AbsoluteSize
-			local mSide,mTop,mBot=10,15,12
-			local dL=p.X local dR=v.X-(p.X+s.X) local dT=p.Y local dB=v.Y-(p.Y+s.Y)
+			if v.X<=0 or v.Y<=0 then v=GetViewport()end
+			-- Account for Roblox topbar inset when IgnoreGuiInset=true (e.g. gAbs.Y = -58)
+			local insetTop=math.max(0,-gAbs.Y)
+			local sz=self.PillSize or pill.Size.X.Offset
+			local px,py=pill.Position.X.Offset,pill.Position.Y.Offset
+			local mSide,mTop,mBot=10,insetTop+10,12
+			local minX,maxX=mSide,math.max(mSide,v.X-sz-mSide)
+			local minY,maxY=mTop,math.max(mTop,v.Y-sz-mBot)
+			local dL=math.abs(px-minX)
+			local dR=math.abs(maxX-px)
+			local dT=math.abs(py-minY)
+			local dB=math.abs(maxY-py)
 			local mn=math.min(dL,dR,dT,dB)
-			local nx,ny=Clamp(p.X,mSide,math.max(mSide,v.X-s.X-mSide)),Clamp(p.Y,mTop,math.max(mTop,v.Y-s.Y-mBot))
-			if mn==dL then nx=mSide elseif mn==dR then nx=math.max(mSide,v.X-s.X-mSide)elseif mn==dT then ny=mTop else ny=math.max(mTop,v.Y-s.Y-mBot)end
-			Tween(pill,{Position=UDim2.fromOffset(nx,ny)},0.22,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+			local nx,ny=Clamp(px,minX,maxX),Clamp(py,minY,maxY)
+			if mn==dL then nx=minX elseif mn==dR then nx=maxX elseif mn==dT then ny=minY else ny=maxY end
+			pillSnapTw=Tween(pill,{Position=UDim2.fromOffset(nx,ny)},0.22,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
 			local l=self:_GetUiLayout()
 			l.pill={x=math.floor(nx+0.5),y=math.floor(ny+0.5)}
 			self:_SaveUiLayout()
 		end
+		self._pillSnapToEdge=SnapToEdge
 		pill.MouseEnter:Connect(function ()
 			Tween(pst,{Color=Lib.Theme.Accent,Transparency=0.22},0.12)
 			Tween(pScale,{Scale=1.08},0.16,Enum.EasingStyle.Back,Enum.EasingDirection.Out)
@@ -1408,7 +1665,7 @@ end STAGE.Tab_SelectSub_1=function (self,sub)
 			if s._ApplyPillVisual then s._ApplyPillVisual(false)else Tween(s.Pill,{TextColor3=(s==sub)and Lib.Theme.Text or Lib.Theme.SubText},0.14)Tween(s.Under,{BackgroundTransparency=(s==sub)and 0 or 1},0.14)end
 		end
 		if self.Window.ActiveTab==self then
-			self.Window:_UpdateSubBar()
+			self.Window:_UpdateSubBar(true)
 			MoveSubIndicator(self,sub,prev==nil or prev==sub)
 			if isLive and AnimDur(0.2)>0 then
 				local oldIdx=IndexOf(self.Subs,prev)or 0
@@ -1618,7 +1875,7 @@ STAGE.SubTab_AddTable_1=function (self,cfg)
 				if type(v)=="string" and Lib.Theme[v] then return Lib.Theme[v],v end
 				return Lib.Theme.Text,"Text"
 		end
-		local tblObj={Frame=card,Name=cfg.Title,TitleLabel=titleLbl,SummaryLabel=summaryLbl,RowsHolder=rowsHolder}
+		local tblObj={Frame=card,Name=cfg.Title,TitleLabel=titleLbl,SummaryLabel=summaryLbl,RowsHolder=rowsHolder,Entries={}}
 		local function EnsureRow(i)
 				if rowPool[i] then return rowPool[i] end
 				local isAlt=(i%2==0)
@@ -1628,7 +1885,7 @@ STAGE.SubTab_AddTable_1=function (self,cfg)
 				for ci,c in ipairs(cols) do
 						local m=colMeta[ci]
 						if m then
-								local lbl=New("TextLabel",{Text="",Font=c.Bold and Lib.FontBold or Lib.Font,TextSize=tonumber(c.TextSize)or 12,Position=m.pos,Size=m.size,TextXAlignment=colAlign(c.Align),TextTruncate=Enum.TextTruncate.AtEnd,Parent=rf})
+								local lbl=New("TextLabel",{Text="",RichText=true,Font=c.Bold and Lib.FontBold or Lib.Font,TextSize=tonumber(c.TextSize)or 12,Position=m.pos,Size=m.size,TextXAlignment=colAlign(c.Align),TextTruncate=Enum.TextTruncate.AtEnd,Parent=rf})
 								lbls[ci]=lbl
 						end
 				end
@@ -1776,8 +2033,11 @@ end function Elements:AddImage(info)
 		Static(self,row)local o={Row=row,Image=img}function o:SetImage(v)img.Image=ToAsset(v)end return o
 end local function FitLabelHit(row,label,lhit,obj,reserve)
 		local function Fit()
-				if not row.Parent then return end local sc=math.max(Lib.Scale,0.01)local addon=obj.AddonFrame and (obj.AddonFrame.AbsoluteSize.X/sc)or 0
-				local avail=math.max(row.AbsoluteSize.X/sc-reserve-addon-8,0)lhit.Size=UDim2.new(0,math.min(label.TextBounds.X+8,avail),1,0)
+				if setthreadidentity then pcall(setthreadidentity,8)end
+				pcall(function ()
+						if not row.Parent then return end local sc=math.max(Lib.Scale,0.01)local addon=obj.AddonFrame and (obj.AddonFrame.AbsoluteSize.X/sc)or 0
+						local avail=math.max(row.AbsoluteSize.X/sc-reserve-addon-8,0)lhit.Size=UDim2.new(0,math.min(label.TextBounds.X+8,avail),1,0)
+				end)
 		end label:GetPropertyChangedSignal("TextBounds"):Connect(Fit)label:GetPropertyChangedSignal("AbsoluteSize"):Connect(Fit)row:GetPropertyChangedSignal("AbsoluteSize"):Connect(Fit)
 		task.defer(Fit)
 end function Elements:AddToggle(idx,info)
@@ -2360,44 +2620,30 @@ end Lib.CreateKeybindList=STAGE.Lib_CreateKeybindList_1 do
 				end
 		end
 		local function LayoutStack()
-				-- Keep newest at index 1 (bottom/front), older tucked cleanly behind centered symmetrically
+				if type(setthreadidentity)=="function"then pcall(setthreadidentity,8)end
+				local nScale=Clamp(tonumber(Lib.NotifyScale)or 1,0.6,1.5)
+				-- Always stack vertically (newest at bottom, older cleanly stacked above — no collapsed hover-only deck)
 				local yAccum=0
-				local frontW=(activeToasts[1] and activeToasts[1].width)or 264
 				for i,t in ipairs(activeToasts) do
-						if t.dismissed or not t.wrapper.Parent then continue end
-						local isFront=(i==1)
-						local targetY,targetScale,targetFade,targetZ,targetW
-						if stackHovered then
-								targetY=-yAccum
-								targetScale=1
-								targetFade=1
-								targetW=t.width
-								targetZ=120-i
-								yAccum=yAccum+t.height+8
-						else
-								targetW=isFront and t.width or frontW
-								if isFront then
-										targetY=0 targetScale=1 targetFade=1
-								elseif i==2 then
-										targetY=-10 targetScale=0.96 targetFade=0.72
-								elseif i==3 then
-										targetY=-18 targetScale=0.92 targetFade=0.50
-								else
-										targetY=-25 targetScale=0.88 targetFade=0.32
-								end
-								targetZ=120-i
-						end
+						if t.dismissed or not t.wrapper or not t.wrapper.Parent then continue end
+						local targetW=t.width
+						local targetY=-yAccum
+						local targetZ=120-i
+						yAccum=yAccum+math.floor(t.height*nScale)+8
 						t.curW=targetW
-						if t.perimRoot then t.perimRoot.Visible=(isFront or stackHovered) end
-						SetPerimeter(t,1-(t.elapsed/t.dur))
-						t.wrapper.ZIndex=targetZ
-						t.card.ZIndex=targetZ
-						local centerOff=stackHovered and math.floor(targetW*0.5) or math.floor(frontW*0.5)
-						Tween(t.wrapper,{Position=UDim2.new(1,-centerOff,1,targetY),Size=UDim2.fromOffset(targetW,t.height)},0.24,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
-						Tween(t.scale,{Scale=targetScale},0.24,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
-						Tween(t.dimCover,{BackgroundTransparency=targetFade},0.22,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+						pcall(function ()
+								if t.perimRoot then t.perimRoot.Visible=true end
+								SetPerimeter(t,1-(t.elapsed/t.dur))
+								t.wrapper.ZIndex=targetZ
+								t.card.ZIndex=targetZ
+						end)
+						local centerOff=math.floor(targetW*nScale*0.5)
+						Tween(t.wrapper,{Position=UDim2.new(1,-centerOff,1,targetY),Size=UDim2.fromOffset(targetW,t.height)},0.22,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+						Tween(t.scale,{Scale=nScale},0.20,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+						Tween(t.dimCover,{BackgroundTransparency=1},0.18,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
 				end
 		end
+		Lib._LayoutToasts=LayoutStack
 		local function EnsureLoop()
 				if loopStarted then return end loopStarted=true
 				Lib:Connect(RunService.Heartbeat,function (dt)
@@ -2424,15 +2670,16 @@ end Lib.CreateKeybindList=STAGE.Lib_CreateKeybindList_1 do
 				end)
 		end
 		local function SetHoverState(on)
+				if type(setthreadidentity)=="function"then pcall(setthreadidentity,8)end
 				if on then
 						unhoverToken=unhoverToken+1
-						if not stackHovered then stackHovered=true LayoutStack() end
+						stackHovered=true
 				else
 						unhoverToken=unhoverToken+1
 						local tok=unhoverToken
 						task.delay(0.10,function ()
 								if tok~=unhoverToken then return end
-								if stackHovered then stackHovered=false LayoutStack() end
+								stackHovered=false
 						end)
 				end
 		end
@@ -2544,7 +2791,7 @@ end function Lib:Dialog(cfg)
 		local dim=New("TextButton",{Text="",AutoButtonColor=false,Size=UDim2.fromScale(1,1),BackgroundTransparency=1,BackgroundColor3=Color3.new(0,0,0),ZIndex=100,Parent=self.Overlay})
 		local card=Sink(New("Frame",{Size=UDim2.fromOffset(316,0),AutomaticSize=Y,AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.new(0.5,0,0.5,12),ZIndex=101,
 		Theme={BackgroundColor3="Bg"},Parent=dim}))
-		Corner(card,10)Stroke(card,"Stroke",1,0.2)Pad(card,16,14,16,14)List(card,8)AddShadow(card,10,64,0.5,4)
+		Corner(card,10)Stroke(card,"Stroke",1,0.2)Pad(card,16,14,16,14)List(card,8)AddShadow(card,10,76,0.20,6)
 		local baseScale=math.min(1,Lib.Overlay.AbsoluteSize.X/346)
 		local cScale=New("UIScale",{Scale=baseScale*0.90,Parent=card})
 		New("TextLabel",{Text=cfg.Title,Font=Lib.FontBold,TextSize=14,Size=UDim2.new(1,0,0,20),TextXAlignment=LEFT,LayoutOrder=1,ZIndex=102,Parent=card})
@@ -2734,9 +2981,12 @@ local Reserve={Toggle=52,Button=64,Segmented=128,Dropdown=128,Slider=90} functio
 		end local function Rebuild()
 				Drop()for _,c in ipairs(rlist:GetChildren())do if not c:IsA("UIListLayout")then c:Destroy()end end first=nil local q=box.Text:lower()clear.Visible=q~=""if q==""then Hide()return end
 				local n=0 total=8 for _,tab in ipairs(win.Tabs)do for _,sub in ipairs(tab.Subs)do for _,gb in ipairs(sub.Groupboxes)do
-						for _,e in ipairs(gb.Entries)do
-								if n<12 and not e.static and (e.text:find(q,1,true)or gb.Name:lower():find(q,1,true))then
-										n=n+1 if not first then first={gb,e}end local hgt=Build(n,tab,sub,gb,e)if n<=7 then total=total+hgt+2 end
+						if type(gb.Entries)=="table" then
+								local gbName=tostring(gb.Name or ""):lower()
+								for _,e in ipairs(gb.Entries)do
+										if n<12 and not e.static and (e.text:find(q,1,true)or gbName:find(q,1,true))then
+												n=n+1 if not first then first={gb,e}end local hgt=Build(n,tab,sub,gb,e)if n<=7 then total=total+hgt+2 end
+										end
 								end
 						end
 				end end end if n==0 then
@@ -2748,7 +2998,8 @@ local Reserve={Toggle=52,Button=64,Segmented=128,Dropdown=128,Slider=90} functio
 				task.delay(0.3,function ()if results.Visible and os.clock()-pressAt>0.8 then Place()end end)
 		end Lib:Connect(UIS:GetPropertyChangedSignal("OnScreenKeyboardVisible"),Refit)Lib:Connect(UIS:GetPropertyChangedSignal("OnScreenKeyboardSize"),Refit)
 end
-local _ActiveSmoothDrags={}
+local _ActiveSmoothDrags=Lib._ActiveSmoothDrags or {}
+Lib._ActiveSmoothDrags=_ActiveSmoothDrags
 Lib.SmoothDrag=false
 function Lib:MakeDraggable(handle, target, opts)
 	opts = opts or {}
@@ -2907,8 +3158,13 @@ function Lib:MakeDraggable(handle, target, opts)
 							end
 						end)
 					elseif Lib.SmoothDrag then
-						EnsureLoop()
-						if opts.OnEnd then Safe(opts.OnEnd) end
+						if opts.OnEnd then
+							-- Hand control cleanly to OnEnd (SnapToEdge / TryAutoDock) so SmoothDrag never fights the snap tween
+							StopDrag(target)
+							Safe(opts.OnEnd)
+						else
+							EnsureLoop()
+						end
 					else
 						target.Position = st.goal
 						StopDrag(target)
@@ -3007,16 +3263,38 @@ function Lib:CreateModal(cfg)
 	modal.TitleLabel=titleLbl
 	local statusWrap=New("Frame",{Name="StatusWrap",LayoutOrder=2,BackgroundTransparency=1,Size=UDim2.fromOffset(0,hh),AutomaticSize=Enum.AutomaticSize.X,Visible=false,Parent=headLeft})
 	New("UIListLayout",{FillDirection=Enum.FillDirection.Horizontal,VerticalAlignment=Enum.VerticalAlignment.Center,Padding=UDim.new(0,5),SortOrder=Enum.SortOrder.LayoutOrder,Parent=statusWrap})
-	local statusDot=New("Frame",{Name="Dot",LayoutOrder=1,Size=UDim2.fromOffset(6,6),BorderSizePixel=0,BackgroundColor3=Lib.Theme.Dim,Parent=statusWrap})
-	Corner(statusDot,3)
+	local statusDot=New("Frame",{Name="Dot",LayoutOrder=1,Size=UDim2.fromOffset(7,7),BorderSizePixel=0,BackgroundColor3=Lib.Theme.Dim,Parent=statusWrap})
+	Corner(statusDot,4)
 	local statusLbl=New("TextLabel",{Name="Text",LayoutOrder=2,BackgroundTransparency=1,AutomaticSize=Enum.AutomaticSize.X,Size=UDim2.new(0,0,1,0),Text="",Font=Lib.Font,TextSize=10,TextXAlignment=LEFT,TextTruncate=Enum.TextTruncate.AtEnd,Theme={TextColor3="SubText"},Parent=statusWrap})
 	modal.StatusDot=statusDot modal.StatusLabel=statusLbl
-	function modal:SetStatus(text,color)
+	local statusPulsing=false
+	local statusPulseConn=nil
+	local function ensureStatusPulse()
+		if statusPulseConn then return end
+		statusPulseConn=RunService.RenderStepped:Connect(function ()
+			if not statusDot or not statusDot.Parent then
+				if statusPulseConn then statusPulseConn:Disconnect()statusPulseConn=nil end
+				return
+			end
+			if statusPulsing then
+				local a=0.5+0.5*math.sin(os.clock()*4.2)
+				statusDot.BackgroundTransparency=a*0.58
+			else
+				statusDot.BackgroundTransparency=0
+			end
+		end)
+	end
+	function modal:SetStatus(text,color,pulse,textColor)
 		local s=tostring(text or "")
-		if s==""then statusWrap.Visible=false return end
+		if s==""then statusWrap.Visible=false statusPulsing=false return end
 		statusWrap.Visible=true
 		statusLbl.Text=s
 		statusDot.BackgroundColor3=color or Lib.Theme.Dim
+		if textColor then statusLbl.TextColor3=textColor
+		elseif pulse then statusLbl.TextColor3=Lib.Theme.Text
+		else statusLbl.TextColor3=Lib.Theme.SubText end
+		statusPulsing=(pulse==true)
+		if statusPulsing then ensureStatusPulse()else statusDot.BackgroundTransparency=0 end
 	end
 	local body=New("Frame",{Name="Body",Size=UDim2.new(1,0,1,-hh),Position=UDim2.fromOffset(0,hh),BackgroundTransparency=1,ClipsDescendants=true,Parent=root})
 	modal.Body=body
@@ -3136,14 +3414,22 @@ function Lib:CreateModal(cfg)
 		local pw=menuWidth or aSz.X
 		local rowH=22
 		local txtSz=(pw<120)and 10 or 11
-		local optButtons={}
+		local optButtons={} local selIdx=nil
 		for i,opt in ipairs(options)do
 			local lbl=type(opt)=="table"and tostring(opt.label or opt.value)or tostring(opt)
 			local val=type(opt)=="table"and opt.value or opt
+			local optIcon=type(opt)=="table"and opt.icon or nil
+			local optIconCol=type(opt)=="table"and opt.iconColor or nil
 			local isSel=(selectedVal~=nil and val==selectedVal)
+			if isSel then selIdx=i end
 			local b=New("TextButton",{Name="Opt"..i,LayoutOrder=i,Size=UDim2.new(1,-4,0,rowH),Text="",AutoButtonColor=false,ZIndex=43,BackgroundTransparency=isSel and 0.15 or 1,Theme={BackgroundColor3=isSel and "Accent"or "Field"},Parent=pickerScroll})
 			Corner(b,4)
-			local t=New("TextLabel",{Text=lbl,Font=isSel and Lib.FontBold or Lib.Font,TextSize=txtSz,Size=UDim2.new(1,-12,1,0),Position=UDim2.fromOffset(6,0),TextXAlignment=LEFT,TextTruncate=Enum.TextTruncate.AtEnd,ZIndex=44,Theme={TextColor3=isSel and "OnAccent"or "Text"},Parent=b})
+			local xOff=6
+			if optIcon and Lib.Icon then
+				Lib.Icon(optIcon,12,isSel and "OnAccent"or (optIconCol or "Warn"),{AnchorPoint=Vector2.new(0,0.5),Position=UDim2.new(0,6,0.5,0),ZIndex=44,Parent=b},"")
+				xOff=22
+			end
+			local t=New("TextLabel",{Text=lbl,RichText=true,Font=isSel and Lib.FontBold or Lib.Font,TextSize=txtSz,Size=UDim2.new(1,-(xOff+6),1,0),Position=UDim2.fromOffset(xOff,0),TextXAlignment=LEFT,TextTruncate=Enum.TextTruncate.AtEnd,ZIndex=44,Theme={TextColor3=isSel and "OnAccent"or "Text"},Parent=b})
 			b.MouseEnter:Connect(function ()if not isSel then Tween(b,{BackgroundTransparency=0.2},0.08)end end)
 			b.MouseLeave:Connect(function ()if not isSel then Tween(b,{BackgroundTransparency=1},0.08)end end)
 			b.Activated:Connect(function ()
@@ -3154,7 +3440,7 @@ function Lib:CreateModal(cfg)
 		end
 		local bAbs=body.AbsolutePosition local aAbs=anchorBtn.AbsolutePosition
 		pw=Clamp(pw,math.min(aSz.X,body.AbsoluteSize.X-8),math.max(40,body.AbsoluteSize.X-8))
-		local targetH=math.min(#options*(rowH+2)+8,168)
+		local targetH=math.min(#options*(rowH+2)+8,184)
 		local px=Clamp(aAbs.X-bAbs.X,4,math.max(4,body.AbsoluteSize.X-pw-4))
 		local py=(aAbs.Y-bAbs.Y)+aSz.Y+3
 		if py+targetH>body.AbsoluteSize.Y-4 then py=math.max(4,(aAbs.Y-bAbs.Y)-targetH-3)end
@@ -3162,6 +3448,14 @@ function Lib:CreateModal(cfg)
 		pickerFrame.Size=UDim2.fromOffset(pw,0)
 		pickerShade.Visible=true
 		TweenService:Create(pickerFrame,TweenInfo.new(AnimDur(0.15),Enum.EasingStyle.Quint,Enum.EasingDirection.Out),{Size=UDim2.fromOffset(pw,targetH)}):Play()
+		if selIdx and selIdx>4 then
+			task.defer(function ()
+				if pickerScroll and pickerScroll.Parent then
+					local wantY=math.max(0,(selIdx-3)*(rowH+2))
+					pickerScroll.CanvasPosition=Vector2.new(0,wantY)
+				end
+			end)
+		end
 		-- Dusk-style "hold & slide to pick" (drag straight from trigger button onto an option and release)
 		local mc,ec
 		if holdInput then
@@ -3216,8 +3510,9 @@ function Lib:CreateModal(cfg)
 	end
 
 	function modal:AddMicroLabel(parent,text,opts)
-		opts=Merge({Position=UDim2.fromOffset(0,0),Size=UDim2.new(1,0,0,12)},opts)
-		return New("TextLabel",{BackgroundTransparency=1,Position=opts.Position,Size=opts.Size,Text=tostring(text or ""):upper(),Font=Lib.FontBold,TextSize=9,TextXAlignment=LEFT,TextTruncate=Enum.TextTruncate.AtEnd,Theme={TextColor3="Dim"},Parent=parent or body})
+		opts=Merge({Position=UDim2.fromOffset(0,0),Size=UDim2.new(1,0,0,12),Align=LEFT,Upper=true,RichText=false},opts)
+		local s=tostring(text or "")if opts.Upper then s=s:upper()end
+		return New("TextLabel",{BackgroundTransparency=1,Position=opts.Position,Size=opts.Size,Text=s,RichText=opts.RichText,Font=Lib.FontBold,TextSize=9,TextXAlignment=opts.Align or LEFT,TextTruncate=Enum.TextTruncate.AtEnd,Theme={TextColor3="Dim"},Parent=parent or body})
 	end
 
 	function modal:AddButton(parent,opts)
@@ -3283,10 +3578,29 @@ function Lib:CreateModal(cfg)
 		opts=Merge({Name="Dropdown",Position=UDim2.fromOffset(0,0),Size=UDim2.fromOffset(120,26),Values={},Value=nil,Placeholder="Select...",Radius=5,TextSize=11,Tooltip=nil},opts)
 		local b=New("TextButton",{Name=opts.Name,Position=opts.Position,Size=opts.Size,Text="",AutoButtonColor=false,BackgroundTransparency=0,Theme={BackgroundColor3="Field"},Parent=parent or body})
 		Corner(b,opts.Radius)local st=Stroke(b,"Stroke",1,0.28)
-		local lbl=New("TextLabel",{Size=UDim2.new(1,-28,1,0),Position=UDim2.fromOffset(8,0),Text=tostring(opts.Value or opts.Placeholder),Font=Lib.Font,TextSize=opts.TextSize,TextXAlignment=LEFT,TextTruncate=Enum.TextTruncate.AtEnd,Theme={TextColor3=opts.Value and "Text"or "Dim"},Parent=b})
+		local leadIcon=nil local curIconName=nil
+		local lbl=New("TextLabel",{Size=UDim2.new(1,-28,1,0),Position=UDim2.fromOffset(8,0),Text=tostring(opts.Value or opts.Placeholder),RichText=(opts.RichText~=false),Font=Lib.Font,TextSize=opts.TextSize,TextXAlignment=LEFT,TextTruncate=Enum.TextTruncate.AtEnd,Theme={TextColor3=opts.Value and "Text"or "Dim"},Parent=b})
 		local chev=Lib.Icon("chevron-down",13,"Dim",{AnchorPoint=Vector2.new(1,0.5),Position=UDim2.new(1,-6,0.5,0),Parent=b},"v")
 		local values=opts.Values or {} local curVal=opts.Value local isOpen=false
 		local api={Button=b,Label=lbl,Value=curVal,Values=values}
+		local function ApplyLeadIcon(iconName,iconColor)
+			if not iconName or iconName==""then
+				if leadIcon then leadIcon:Destroy()leadIcon=nil end
+				curIconName=nil
+				lbl.Position=UDim2.fromOffset(8,0)
+				lbl.Size=UDim2.new(1,-28,1,0)
+				return
+			end
+			if curIconName~=iconName or not leadIcon or not leadIcon.Parent then
+				if leadIcon then leadIcon:Destroy()leadIcon=nil end
+				curIconName=iconName
+				leadIcon=Lib.Icon(iconName,12,iconColor or "Warn",{AnchorPoint=Vector2.new(0,0.5),Position=UDim2.new(0,7,0.5,0),Parent=b},"")
+			elseif iconColor and Lib.Theme[iconColor]then
+				Tint(leadIcon,Lib.Theme[iconColor],0.05)
+			end
+			lbl.Position=UDim2.fromOffset(23,0)
+			lbl.Size=UDim2.new(1,-43,1,0)
+		end
 		local function SetChev(open)
 			isOpen=open
 			TweenService:Create(chev,TweenInfo.new(0.16,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),{Rotation=open and 180 or 0}):Play()
@@ -3296,10 +3610,11 @@ function Lib:CreateModal(cfg)
 		b.MouseEnter:Connect(function ()if not isOpen then Tween(b,{BackgroundColor3=Lib.Theme.FieldHover},0.09)end end)
 		b.MouseLeave:Connect(function ()if not isOpen then Tween(b,{BackgroundColor3=Lib.Theme.Field},0.10)end end)
 		function api:SetValues(vals)self.Values=vals or {}values=self.Values end
-		function api:SetValue(v,displayText)
+		function api:SetValue(v,displayText,iconName,iconColor)
 			curVal=v self.Value=v
 			lbl.Text=tostring(displayText or v or opts.Placeholder)
 			lbl.TextColor3=(v~=nil or displayText~=nil)and Lib.Theme.Text or Lib.Theme.Dim
+			if iconName~=nil or curIconName~=nil then ApplyLeadIcon(iconName,iconColor)end
 		end
 		function api:GetValue()return curVal end
 		function api:RefreshTheme()
@@ -3315,7 +3630,9 @@ function Lib:CreateModal(cfg)
 			ShowModalPicker(b,list,curVal,function (opt)
 				local v=type(opt)=="table"and opt.value or opt
 				local d=type(opt)=="table"and opt.label or opt
-				api:SetValue(v,d)
+				local ic=type(opt)=="table"and opt.icon or nil
+				local icCol=type(opt)=="table"and opt.iconColor or nil
+				api:SetValue(v,d,ic,icCol)
 				if opts.Callback then Safe(opts.Callback,v,opt)end
 			end,function ()SetChev(false)end,opts.MenuWidth,holdInput)
 		end
@@ -3355,6 +3672,327 @@ function Lib:CreateModal(cfg)
 		return api
 	end
 
+	-- Native animated pill badge (RichText + optional Lucide icon)
+	function modal:AddBadge(parent,opts)
+		opts=Merge({Name="Badge",Text="",Icon=nil,IconSize=10,TextSize=10,Color=nil,TextColor=nil,LayoutOrder=0,Radius=4,FillAlpha=0.80,StrokeAlpha=0.38,RichText=true,Bold=false},opts)
+		local col=opts.Color or Lib.Theme.Stroke
+		local tc=opts.TextColor or Lib.Theme.SubText
+		local f=New("Frame",{Name=opts.Name,LayoutOrder=opts.LayoutOrder,AutomaticSize=Enum.AutomaticSize.X,Size=UDim2.new(0,0,0,19),BackgroundColor3=col,BackgroundTransparency=opts.FillAlpha,Parent=parent or body})
+		Corner(f,opts.Radius)
+		local st=Stroke(f,"Stroke",1,opts.StrokeAlpha)st.Color=col
+		Pad(f,6,0,6,0)
+		New("UIListLayout",{FillDirection=Enum.FillDirection.Horizontal,VerticalAlignment=Enum.VerticalAlignment.Center,Padding=UDim.new(0,4),SortOrder=Enum.SortOrder.LayoutOrder,Parent=f})
+		local ico=nil
+		if opts.Icon and Lib.Icon then
+			ico=Lib.Icon(opts.Icon,opts.IconSize,nil,{LayoutOrder=1,Parent=f},"")
+			if ico then TintIcon(ico,tc,0)end
+		end
+		local tl=New("TextLabel",{Name="Label",LayoutOrder=2,BackgroundTransparency=1,AutomaticSize=Enum.AutomaticSize.X,Size=UDim2.new(0,0,1,0),Text=tostring(opts.Text or ""),RichText=opts.RichText,Font=opts.Bold and Lib.FontBold or Lib.Font,TextSize=opts.TextSize,TextColor3=tc,TextXAlignment=LEFT,Parent=f})
+		local api={Frame=f,Label=tl,Icon=ico,Stroke=st}
+		function api:Update(text,newCol,newTc,fillA,strokeA)
+			tl.Text=tostring(text or "")
+			if newCol then Tween(f,{BackgroundColor3=newCol,BackgroundTransparency=fillA or opts.FillAlpha},0.16)Tween(st,{Color=newCol,Transparency=strokeA or opts.StrokeAlpha},0.16)end
+			if newTc then Tween(tl,{TextColor3=newTc},0.16)if ico then TintIcon(ico,newTc,0.16)end end
+		end
+		return api
+	end
+
+	-- Native animated horizontal progress bar
+	function modal:AddProgressBar(parent,opts)
+		opts=Merge({Name="ProgressBar",Position=UDim2.fromOffset(0,0),Size=UDim2.new(1,0,0,3),Progress=0,Color=nil,TrackColor=nil},opts)
+		local bg=New("Frame",{Name=opts.Name,Position=opts.Position,Size=opts.Size,BackgroundColor3=opts.TrackColor or Lib.Theme.Field,BorderSizePixel=0,Parent=parent or body})
+		Corner(bg,2)
+		local pct=Clamp(tonumber(opts.Progress)or 0,0,1)
+		local fill=New("Frame",{Name="Fill",Size=UDim2.new(pct,0,1,0),BackgroundColor3=opts.Color or Lib.Theme.Accent,BorderSizePixel=0,Parent=bg})
+		Corner(fill,2)
+		local api={Track=bg,Fill=fill}
+		function api:SetProgress(p,newColor,instant)
+			local np=Clamp(tonumber(p)or 0,0,1)
+			local props={Size=UDim2.new(np,0,1,0)}
+			if newColor then props.BackgroundColor3=newColor end
+			if instant then fill.Size=props.Size if newColor then fill.BackgroundColor3=newColor end
+			else Tween(fill,props,0.28,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)end
+		end
+		return api
+	end
+
+	-- Native horizontal multi-select chip bar with smooth scale/color animations
+	function modal:AddChipBar(parent,opts)
+		opts=Merge({Name="ChipBar",Position=UDim2.fromOffset(0,0),Size=UDim2.new(1,0,0,24),Padding=5},opts)
+		local sf=New("ScrollingFrame",{Name=opts.Name,Position=opts.Position,Size=opts.Size,BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=0,ScrollingDirection=Enum.ScrollingDirection.X,AutomaticCanvasSize=Enum.AutomaticSize.X,CanvasSize=UDim2.new(),ElasticBehavior=Enum.ElasticBehavior.WhenScrollable,Parent=parent or body})
+		New("UIListLayout",{FillDirection=Enum.FillDirection.Horizontal,Padding=UDim.new(0,opts.Padding),VerticalAlignment=Enum.VerticalAlignment.Center,SortOrder=Enum.SortOrder.LayoutOrder,Parent=sf})
+		local chips={}
+		local api={Frame=sf}
+		function api:SetItems(items,selectedMap,accentColor)
+			for _,c in ipairs(chips)do c:Destroy()end
+			table.clear(chips)
+			local acc=accentColor or Lib.Theme.Accent
+			for i,it in ipairs(items or {})do
+				local key=type(it)=="table"and it.key or tostring(it)
+				local label=type(it)=="table"and (it.label or key)or key
+				local isSel=(selectedMap and selectedMap[key]==true)or false
+				local b=New("TextButton",{Name="Chip_"..key,LayoutOrder=i,AutoButtonColor=false,AutomaticSize=Enum.AutomaticSize.X,Size=UDim2.new(0,0,0,22),Text="",BackgroundColor3=isSel and acc or Lib.Theme.Field,BackgroundTransparency=isSel and 0.14 or 0.08,Parent=sf})
+				Corner(b,5)
+				local st=Stroke(b,"Stroke",1,isSel and 0.15 or 0.45)st.Color=isSel and acc or Lib.Theme.Stroke
+				local sc=New("UIScale",{Scale=1,Parent=b})
+				Pad(b,isSel and 6 or 9,0,9,0)
+				New("UIListLayout",{FillDirection=Enum.FillDirection.Horizontal,VerticalAlignment=Enum.VerticalAlignment.Center,Padding=UDim.new(0,4),SortOrder=Enum.SortOrder.LayoutOrder,Parent=b})
+				if isSel and Lib.Icon then
+					local ck=Lib.Icon("check",10,nil,{LayoutOrder=1,Parent=b},"")
+					if ck then TintIcon(ck,Lib.Theme.OnAccent,0)end
+				end
+				local tl=New("TextLabel",{LayoutOrder=2,BackgroundTransparency=1,AutomaticSize=Enum.AutomaticSize.X,Size=UDim2.new(0,0,1,0),Text=tostring(label),Font=isSel and Lib.FontBold or Lib.Font,TextSize=10,TextColor3=isSel and Lib.Theme.OnAccent or Lib.Theme.SubText,Parent=b})
+				b.MouseEnter:Connect(function ()
+					if not isSel then
+						Tween(b,{BackgroundColor3=Lib.Theme.FieldHover},0.10)
+						Tween(tl,{TextColor3=Lib.Theme.Text},0.10)
+						Tween(st,{Color=acc,Transparency=0.35},0.12)
+					end
+				end)
+				b.MouseLeave:Connect(function ()
+					if not isSel then
+						Tween(b,{BackgroundColor3=Lib.Theme.Field},0.12)
+						Tween(tl,{TextColor3=Lib.Theme.SubText},0.12)
+						Tween(st,{Color=Lib.Theme.Stroke,Transparency=0.45},0.14)
+					end
+				end)
+				b.InputBegan:Connect(function (inp)
+					if inp.UserInputType==Enum.UserInputType.MouseButton1 then
+						TweenService:Create(sc,TweenInfo.new(0.06,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Scale=0.93}):Play()
+					end
+				end)
+				b.InputEnded:Connect(function (inp)
+					if inp.UserInputType==Enum.UserInputType.MouseButton1 then
+						TweenService:Create(sc,TweenInfo.new(0.16,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Scale=1}):Play()
+					end
+				end)
+				b.Activated:Connect(function ()
+					if opts.OnToggle then Safe(opts.OnToggle,key,not isSel)end
+				end)
+				table.insert(chips,b)
+			end
+		end
+		return api
+	end
+
+	-- Native horizontal target dropdown strip (every mode gets a labeled RichText dropdown matching real game symbols!)
+	function modal:AddTargetStrip(parent,opts)
+		opts=Merge({Name="TargetStrip",Position=UDim2.fromOffset(0,0),Size=UDim2.new(1,0,0,26),Padding=6},opts)
+		local sf=New("ScrollingFrame",{Name=opts.Name,Position=opts.Position,Size=opts.Size,BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=0,ScrollingDirection=Enum.ScrollingDirection.X,AutomaticCanvasSize=Enum.AutomaticSize.X,CanvasSize=UDim2.new(),ElasticBehavior=Enum.ElasticBehavior.WhenScrollable,Parent=parent or body})
+		New("UIListLayout",{FillDirection=Enum.FillDirection.Horizontal,Padding=UDim.new(0,opts.Padding),VerticalAlignment=Enum.VerticalAlignment.Center,SortOrder=Enum.SortOrder.LayoutOrder,Parent=sf})
+		local items={}
+		local api={Frame=sf}
+		function api:SetTargets(list,accentColor)
+			for _,f in ipairs(items)do f:Destroy()end
+			table.clear(items)
+			local acc=accentColor or Lib.Theme.Accent
+			for i,entry in ipairs(list or {})do
+				local ddW=entry.menuWidth or 168
+				local lblW=math.clamp(#tostring(entry.label or "")*6+10,42,74)
+				local boxW=entry.width or (lblW+94)
+				local wrap=New("Frame",{Name="Tgt_"..tostring(entry.key),LayoutOrder=i,Size=UDim2.fromOffset(boxW,24),BackgroundTransparency=0.06,Theme={BackgroundColor3="Surface"},Parent=sf})
+				Corner(wrap,5)local st=Stroke(wrap,"Stroke",1,0.45)
+				local sc=New("UIScale",{Scale=0.92,Parent=wrap})
+				TweenService:Create(sc,TweenInfo.new(0.18,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Scale=1}):Play()
+				New("TextLabel",{BackgroundTransparency=1,Position=UDim2.fromOffset(7,0),Size=UDim2.fromOffset(lblW-4,24),Text=tostring(entry.label or entry.key),Font=Lib.FontBold,TextSize=10,TextColor3=acc,TextXAlignment=LEFT,TextTruncate=Enum.TextTruncate.AtEnd,Parent=wrap})
+				local dd=modal:AddDropdown(wrap,{
+					Name="DD_"..tostring(entry.key),
+					Position=UDim2.fromOffset(lblW,2),
+					Size=UDim2.new(1,-(lblW+2),1,-4),
+					Value=entry.value,
+					Placeholder="Select...",
+					RichText=true,
+					TextSize=10,
+					MenuWidth=ddW,
+					GetOptions=entry.getOptions,
+					Callback=function (v,opt)
+						if entry.onChange then Safe(entry.onChange,v,opt)end
+					end,
+				})
+				dd:SetValue(entry.value,entry.displayText)
+				wrap.MouseEnter:Connect(function ()Tween(st,{Color=acc,Transparency=0.25},0.12)end)
+				wrap.MouseLeave:Connect(function ()Tween(st,{Color=Lib.Theme.Stroke,Transparency=0.45},0.14)end)
+				table.insert(items,wrap)
+			end
+		end
+		return api
+	end
+
+	-- Native smooth drag-to-reorder order list (grip-vertical left handle, live sibling reflow tween, zero arrow buttons!)
+	function modal:AddDragOrderList(parent,opts)
+		opts=Merge({Name="DragOrderList",Position=UDim2.fromOffset(0,0),Size=UDim2.new(1,0,1,0),Padding=5,EmptyTitle="No items",EmptySub=""},opts)
+		local outer=New("Frame",{Name=opts.Name,Position=opts.Position,Size=opts.Size,BackgroundTransparency=0.05,Theme={BackgroundColor3="Bg"},Parent=parent or body})
+		Corner(outer,7)Stroke(outer,"Stroke",1,0.45)
+		local scroll=New("ScrollingFrame",{Name="Scroll",Size=UDim2.new(1,-4,1,-4),Position=UDim2.fromOffset(2,2),BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=3,ScrollBarImageTransparency=0.55,CanvasSize=UDim2.new(),Theme={ScrollBarImageColor3="Stroke"},Parent=outer})
+		local rows={} local dragging=nil local emptyWrap=nil
+		local api={Frame=outer,Scroll=scroll,Rows=rows}
+
+		local function ComputeY(idxList,overrideDrag)
+			local y=4
+			for pos,r in ipairs(idxList)do
+				if overrideDrag and r==overrideDrag then
+					-- drag row follows pointer
+				else
+					r._targetY=y
+				end
+				y=y+r._height+opts.Padding
+			end
+			return y+4
+		end
+
+		local function LayoutRows(ordered,instant,dragRow)
+			local totalH=ComputeY(ordered,dragRow)
+			scroll.CanvasSize=UDim2.fromOffset(0,totalH)
+			for _,r in ipairs(ordered)do
+				if r~=dragRow and r.Card and r.Card.Parent then
+					local tgt=UDim2.fromOffset(4,r._targetY)
+					if instant then r.Card.Position=tgt
+					else Tween(r.Card,{Position=tgt},0.18,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)end
+				end
+			end
+		end
+
+		function api:IsDragging()return dragging~=nil end
+
+		function api:SetItems(list)
+			if dragging then return end
+			for _,r in ipairs(rows)do if r.Card then r.Card:Destroy()end end
+			table.clear(rows)
+			if emptyWrap then emptyWrap:Destroy()emptyWrap=nil end
+			if not list or #list==0 then
+				scroll.CanvasSize=UDim2.fromOffset(0,110)
+				emptyWrap=New("Frame",{BackgroundTransparency=1,Size=UDim2.new(1,0,0,104),Parent=scroll})
+				New("TextLabel",{BackgroundTransparency=1,Position=UDim2.fromOffset(0,28),Size=UDim2.new(1,0,0,20),Font=Lib.FontBold,TextSize=13,Text=opts.EmptyTitle,Theme={TextColor3="SubText"},Parent=emptyWrap})
+				New("TextLabel",{BackgroundTransparency=1,Position=UDim2.fromOffset(0,50),Size=UDim2.new(1,0,0,18),Font=Lib.Font,TextSize=11,Text=opts.EmptySub,Theme={TextColor3="Dim"},Parent=emptyWrap})
+				return
+			end
+			for i,item in ipairs(list)do
+				local idx=i
+				local rh=item.Height or 58
+				local card=New("Frame",{Name="Row"..i,Size=UDim2.new(1,-10,0,rh),Position=UDim2.fromOffset(4,0),BackgroundTransparency=0,ZIndex=2,Theme={BackgroundColor3=(i%2==0)and "Surface"or "Card"},Parent=scroll})
+				Corner(card,6)
+				local st=Stroke(card,"Stroke",1,item.StrokeAlpha or 0.42)
+				if item.StrokeColor then st.Color=item.StrokeColor end
+				local sc=New("UIScale",{Scale=1,Parent=card})
+				-- Subtle smooth hover highlight
+				card.MouseEnter:Connect(function ()
+					if not dragging then Tween(st,{Transparency=math.max(0.08,(item.StrokeAlpha or 0.42)-0.22)},0.12)end
+				end)
+				card.MouseLeave:Connect(function ()
+					if not dragging then Tween(st,{Transparency=item.StrokeAlpha or 0.42},0.14)end
+				end)
+				-- Left drag handle (grip-vertical)
+				local handle=New("TextButton",{Name="DragHandle",Text="",AutoButtonColor=false,BackgroundTransparency=1,Position=UDim2.fromOffset(0,0),Size=UDim2.new(0,22,1,0),ZIndex=4,Parent=card})
+				local gIco=Lib.Icon and Lib.Icon("grip-vertical",13,"Dim",{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),ZIndex=5,Parent=handle},"::")or nil
+				handle.MouseEnter:Connect(function ()if gIco then TintIcon(gIco,item.Accent or Lib.Theme.Accent,0.10)end end)
+				handle.MouseLeave:Connect(function ()if gIco and not dragging then TintIcon(gIco,Lib.Theme.Dim,0.12)end end)
+
+				-- Column 1: # + dot + machine + sword (shifted right of drag handle)
+				local col1X=24
+				New("TextLabel",{BackgroundTransparency=1,Position=UDim2.fromOffset(col1X,7),Size=UDim2.fromOffset(22,16),Font=Lib.FontBold,TextSize=11,TextXAlignment=LEFT,Text="#"..tostring(i),Theme={TextColor3="Dim"},Parent=card})
+				local dot=New("Frame",{Position=UDim2.fromOffset(col1X+22,12),Size=UDim2.fromOffset(6,6),BorderSizePixel=0,BackgroundColor3=item.Accent or Lib.Theme.Accent,Parent=card})
+				Corner(dot,3)
+				New("TextLabel",{BackgroundTransparency=1,Position=UDim2.fromOffset(col1X+32,7),Size=UDim2.fromOffset(112,16),Font=Lib.FontBold,TextSize=11,TextXAlignment=LEFT,TextTruncate=Enum.TextTruncate.AtEnd,Text=tostring(item.Title or ""),TextColor3=item.Accent or Lib.Theme.Text,Parent=card})
+				local subX=col1X
+				if item.TitleIcon and Lib.Icon then
+					Lib.Icon(item.TitleIcon,11,item.TitleIconColor or "Warn",{Position=UDim2.fromOffset(col1X,28),Parent=card},"")
+					subX=col1X+14
+				end
+				New("TextLabel",{BackgroundTransparency=1,Position=UDim2.fromOffset(subX,25),Size=UDim2.fromOffset(156-subX+20,18),Font=Lib.Font,TextSize=10,RichText=true,TextXAlignment=LEFT,TextTruncate=Enum.TextTruncate.AtEnd,Text=tostring(item.Subtitle or ""),TextColor3=item.SubtitleColor or Lib.Theme.SubText,Parent=card})
+
+				-- Column 2: Animated step badges + progress bar
+				local stepsX=178
+				local stepsW=-(stepsX+148)
+				local stepsWrap=New("Frame",{BackgroundTransparency=1,Position=UDim2.fromOffset(stepsX,6),Size=UDim2.new(1,stepsW,0,rh-18),ClipsDescendants=true,Parent=card})
+				New("UIListLayout",{FillDirection=Enum.FillDirection.Horizontal,Wraps=true,Padding=UDim.new(0,4),SortOrder=Enum.SortOrder.LayoutOrder,Parent=stepsWrap})
+				for si,bd in ipairs(item.Badges or {})do
+					modal:AddBadge(stepsWrap,{LayoutOrder=si,Text=bd.text,Icon=bd.icon,IconSize=9,TextSize=10,Color=bd.color,TextColor=bd.textColor,FillAlpha=bd.fillAlpha or 0.80,StrokeAlpha=bd.strokeAlpha or 0.35,Bold=bd.bold,RichText=true})
+				end
+				modal:AddProgressBar(card,{Position=UDim2.new(0,stepsX,1,-9),Size=UDim2.new(1,stepsW,0,3),Progress=item.Progress or 0,Color=item.ProgressColor or item.Accent or Lib.Theme.Accent})
+
+				-- Column 3: Status label
+				New("TextLabel",{BackgroundTransparency=1,AnchorPoint=Vector2.new(1,0.5),Position=UDim2.new(1,-92,0.5,0),Size=UDim2.fromOffset(48,20),Font=Lib.FontBold,TextSize=10,TextXAlignment=Enum.TextXAlignment.Center,Text=tostring(item.StatusText or ""),TextColor3=item.StatusColor or Lib.Theme.SubText,Parent=card})
+
+				-- Column 4: Compact icon actions (NO up/down arrows!)
+				local ay=math.floor((rh-22)/2)
+				local ax=8
+				local acts=item.Actions or {}
+				for ai=#acts,1,-1 do
+					local act=acts[ai]
+					modal:AddButton(card,{Name=act.Name or ("Act"..ai),Text="",Position=UDim2.new(1,-(ax+22),0,ay),Size=UDim2.fromOffset(22,22),Variant=act.Variant or "default",Icon=act.Icon,IconSize=10,Tooltip=act.Tooltip,Callback=act.Callback})
+					ax=ax+26
+				end
+
+				local rec={Card=card,Stroke=st,Scale=sc,Index=idx,_height=rh,_targetY=0}
+				table.insert(rows,rec)
+
+				-- Drag-to-reorder handling on left grip handle
+				handle.InputBegan:Connect(function (inp)
+					if not IsPress(inp)or dragging or #rows<=1 then return end
+					dragging=rec
+					local startMouseY=inp.Position.Y
+					local startCardY=rec.Card.Position.Y.Offset
+					local origOrder={}
+					for _,rr in ipairs(rows)do table.insert(origOrder,rr)end
+					local liveOrder={}
+					for _,rr in ipairs(rows)do table.insert(liveOrder,rr)end
+					local scF=(Lib.Scale and Lib.Scale>0)and Lib.Scale or 1
+					rec.Card.ZIndex=20
+					TweenService:Create(rec.Scale,TweenInfo.new(0.12,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Scale=1.018}):Play()
+					Tween(rec.Stroke,{Color=item.Accent or Lib.Theme.Accent,Transparency=0.05},0.10)
+					if gIco then TintIcon(gIco,item.Accent or Lib.Theme.Accent,0.08)end
+
+					local moveConn,endConn
+					local function Finish()
+						if moveConn then moveConn:Disconnect()moveConn=nil end
+						if endConn then endConn:Disconnect()endConn=nil end
+						local fromIdx=rec.Index
+						local toIdx=table.find(liveOrder,rec)or fromIdx
+						rec.Card.ZIndex=2
+						TweenService:Create(rec.Scale,TweenInfo.new(0.16,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Scale=1}):Play()
+						Tween(rec.Stroke,{Color=item.StrokeColor or Lib.Theme.Stroke,Transparency=item.StrokeAlpha or 0.42},0.16)
+						if gIco then TintIcon(gIco,Lib.Theme.Dim,0.14)end
+						dragging=nil
+						rows=liveOrder
+						LayoutRows(liveOrder,false,nil)
+						if fromIdx~=toIdx and opts.OnReorder then
+							Safe(opts.OnReorder,fromIdx,toIdx)
+						end
+					end
+					moveConn=UIS.InputChanged:Connect(function (m)
+						if m.UserInputType~=Enum.UserInputType.MouseMovement and m.UserInputType~=Enum.UserInputType.Touch then return end
+						local dy=(m.Position.Y-startMouseY)/scF
+						local newY=Clamp(startCardY+dy,0,math.max(0,scroll.CanvasSize.Y.Offset-rec._height))
+						rec.Card.Position=UDim2.fromOffset(4,newY)
+						-- Find new slot by comparing midY against live neighbors
+						local midY=newY+rec._height*0.5
+						local curPos=table.find(liveOrder,rec)or 1
+						local targetPos=curPos
+						for p,rr in ipairs(liveOrder)do
+							if rr~=rec then
+								local rMid=rr._targetY+rr._height*0.5
+								if p<curPos and midY<rMid then targetPos=math.min(targetPos,p)
+								elseif p>curPos and midY>rMid then targetPos=math.max(targetPos,p)end
+							end
+						end
+						if targetPos~=curPos then
+							table.remove(liveOrder,curPos)
+							table.insert(liveOrder,targetPos,rec)
+							LayoutRows(liveOrder,false,rec)
+						end
+					end)
+					endConn=UIS.InputEnded:Connect(function (e)
+						if e.UserInputType==Enum.UserInputType.MouseButton1 or e.UserInputType==Enum.UserInputType.Touch then
+							Finish()
+						end
+					end)
+				end)
+			end
+			LayoutRows(rows,true,nil)
+		end
+		return api
+	end
+
 	function modal:AddSegmentedTabs(parent,items,opts)
 		opts=Merge({Name="Tabs",Position=UDim2.fromOffset(0,0),Size=UDim2.new(1,0,0,30),Default=items[1]and items[1].Key or nil,Radius=7},opts)
 		local rail=New("Frame",{Name=opts.Name,Position=opts.Position,Size=opts.Size,BackgroundTransparency=0,Theme={BackgroundColor3="Bg"},Parent=parent or body})
@@ -3362,10 +4000,29 @@ function Lib:CreateModal(cfg)
 		local count=math.max(#items,1)
 		local indicator=New("Frame",{Name="Indicator",ZIndex=1,Size=UDim2.new(1/count,-6,1,-6),Position=UDim2.new(0,3,0,3),BackgroundTransparency=0.05,Theme={BackgroundColor3="Accent"},Parent=rail})
 		Corner(indicator,math.max(opts.Radius-2,3))
-		local activeKey=opts.Default local btns={} local metaMap={}
+		local activeKey=opts.Default local btns={} local dots={} local dotPulse={} local metaMap={}
+		local dotPulseConn=nil
+		local function ensureTabDotPulse()
+			if dotPulseConn then return end
+			dotPulseConn=RunService.RenderStepped:Connect(function ()
+				if not rail or not rail.Parent then
+					if dotPulseConn then dotPulseConn:Disconnect()dotPulseConn=nil end
+					return
+				end
+				local a=0.5+0.5*math.sin(os.clock()*4.2)
+				for k,d in pairs(dots)do
+					if d and d.Parent and d.Visible then
+						d.BackgroundTransparency=dotPulse[k]and (a*0.58)or 0
+					end
+				end
+			end)
+		end
 		for i,it in ipairs(items)do
 			metaMap[it.Key]={idx=i,accent=it.Accent,label=it.Label}
 			local b=New("TextButton",{Name=it.Key,ZIndex=2,Position=UDim2.new((i-1)/count,3,0,3),Size=UDim2.new(1/count,-6,1,-6),Text=it.Label,Font=Lib.FontBold,TextSize=11,AutoButtonColor=false,BackgroundTransparency=1,Theme={TextColor3="SubText"},Parent=rail})
+			local d=New("Frame",{Name="Dot",ZIndex=3,AnchorPoint=Vector2.new(0,0.5),Position=UDim2.new(0,8,0.5,0),Size=UDim2.fromOffset(6,6),BorderSizePixel=0,BackgroundColor3=Lib.Theme.Good,Visible=false,Parent=b})
+			Corner(d,3)Stroke(d,"Bg",1,0.35)
+			dots[it.Key]=d dotPulse[it.Key]=false
 			b.Activated:Connect(function ()
 				modal:ClosePicker()
 				if activeKey~=it.Key then
@@ -3382,7 +4039,7 @@ function Lib:CreateModal(cfg)
 			b.MouseLeave:Connect(function ()if activeKey~=it.Key then Tween(b,{TextColor3=Lib.Theme.SubText},0.10)end end)
 			btns[it.Key]=b
 		end
-		local api={Rail=rail,Indicator=indicator,Buttons=btns}
+		local api={Rail=rail,Indicator=indicator,Buttons=btns,Dots=dots}
 		function api:SetActive(key,silent)
 			local m=metaMap[key]if not m then return end
 			activeKey=key
@@ -3393,6 +4050,13 @@ function Lib:CreateModal(cfg)
 			if not silent and opts.OnChange then Safe(opts.OnChange,key)end
 		end
 		function api:SetTabText(key,text)if btns[key]then btns[key].Text=tostring(text or "")end end
+		function api:SetTabDot(key,visible,color,pulse)
+			local d=dots[key]if not d then return end
+			d.Visible=(visible==true)
+			if color then d.BackgroundColor3=color end
+			dotPulse[key]=(visible==true and pulse==true)
+			if dotPulse[key]then ensureTabDotPulse()else d.BackgroundTransparency=0 end
+		end
 		function api:GetActive()return activeKey end
 		function api:RefreshTheme()
 			local m=activeKey and metaMap[activeKey]
@@ -3421,10 +4085,17 @@ function Lib:CreateModal(cfg)
 		return box,scroll
 	end
 
-	-- Smooth Pop + Slide + Fade animation on open & close (Option 1 — crisp text & safe for ViewportFrame)
-	local rootScale=New("UIScale",{Scale=1,Parent=root})
+	-- Smooth Pop + Slide + Fade animation on open & close (synced with Lib.Scale)
+	local rootScale=New("UIScale",{Scale=Lib.Scale or 1,Parent=root})
+	modal._rootScale=rootScale
 	local mVisGen=0 local mShown=gui.Enabled local mAnimating=false local mTweens={}
 	local mRestPos,mRestBg,mRestSt,mRestBlur=nil,nil,nil,nil
+	function modal:ApplyScale(s)
+		local target=Clamp(tonumber(s)or Lib.Scale or 1,0.5,1.5)
+		if not mAnimating then
+			rootScale.Scale=target
+		end
+	end
 	local function GetModalBlur()
 		local sh=root.Parent and root.Parent:FindFirstChild(root.Name.."_Shadow")
 		return sh and sh:FindFirstChild("Blur")or nil
@@ -3444,7 +4115,7 @@ function Lib:CreateModal(cfg)
 	end
 	local function RestoreModalVisuals(blur)
 		if mRestPos then root.Position=mRestPos end
-		rootScale.Scale=1
+		rootScale.Scale=Lib.Scale or 1
 		root.BackgroundTransparency=mRestBg or Clamp(Lib.GlassT,0,1)
 		if stroke and mRestSt~=nil then stroke.Transparency=mRestSt end
 		if blur and mRestBlur~=nil then blur.ImageTransparency=mRestBlur end
@@ -3455,12 +4126,13 @@ function Lib:CreateModal(cfg)
 		if on==mShown and gui.Enabled==on and not mAnimating then return end
 		if on==mShown and mAnimating then return end
 		mShown=on mVisGen=mVisGen+1 local gen=mVisGen
+		local base=Lib.Scale or 1
 		local blur=GetModalBlur()
 		if not mAnimating then
 			mRestPos=root.Position
 			mRestBg=Clamp(Lib.GlassT,0,1)
 			mRestSt=stroke and stroke.Transparency or 0
-			mRestBlur=blur and blur.ImageTransparency or 0.55
+			mRestBlur=blur and blur.ImageTransparency or 0.22
 		end
 		CancelModalTweens()
 		if instant or AnimDur(0.2)<=0 then
@@ -3471,25 +4143,26 @@ function Lib:CreateModal(cfg)
 		local slidePos=UDim2.new(restPos.X.Scale,restPos.X.Offset,restPos.Y.Scale,restPos.Y.Offset+14)
 		local restBg=mRestBg or 0
 		local restSt=mRestSt or 0
-		local restBlur=mRestBlur or 0.55
+		local restBlur=mRestBlur or 0.22
 		mAnimating=true
 		if on then
 			if not gui.Enabled then
 				gui.Enabled=true
-				rootScale.Scale=0.92
+				if self.Fit then pcall(self.Fit,self)end
+				rootScale.Scale=base*0.92
 				root.Position=slidePos
 				root.BackgroundTransparency=math.min(restBg+0.35,0.95)
 				if stroke then stroke.Transparency=math.min(restSt+0.55,0.95)end
 				if blur then blur.ImageTransparency=0.95 end
 			end
-			MTrack(rootScale,{Scale=1},0.22,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+			MTrack(rootScale,{Scale=base},0.22,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
 			MTrack(root,{Position=restPos,BackgroundTransparency=restBg},0.22,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
 			if stroke then MTrack(stroke,{Transparency=restSt},0.20,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)end
 			if blur then MTrack(blur,{ImageTransparency=restBlur},0.22,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)end
 			task.delay(AnimDur(0.22)+0.02,function ()if mVisGen==gen then RestoreModalVisuals(blur)end end)
 		else
 			self:ClosePicker()
-			MTrack(rootScale,{Scale=0.90},0.15,Enum.EasingStyle.Quad,Enum.EasingDirection.In)
+			MTrack(rootScale,{Scale=base*0.90},0.15,Enum.EasingStyle.Quad,Enum.EasingDirection.In)
 			MTrack(root,{Position=slidePos,BackgroundTransparency=math.min(restBg+0.45,1)},0.15,Enum.EasingStyle.Quad,Enum.EasingDirection.In)
 			if stroke then MTrack(stroke,{Transparency=1},0.13,Enum.EasingStyle.Quad,Enum.EasingDirection.In)end
 			if blur then MTrack(blur,{ImageTransparency=1},0.14,Enum.EasingStyle.Quad,Enum.EasingDirection.In)end
@@ -3522,8 +4195,8 @@ function Lib:CreateModal(cfg)
 		if not gui.Enabled then return end
 		local vp=GetViewport()
 		local sc=(rootScale and rootScale.Scale>0)and rootScale.Scale or 1
-		local maxW=math.max(defMin.X,(vp.X-16)/sc)
-		local maxH=math.max(defMin.Y,(vp.Y-16)/sc)
+		local maxW=math.max(200,(vp.X-16)/sc)
+		local maxH=math.max(140,(vp.Y-16)/sc)
 		local targetW=math.min(self.W,maxW)
 		local targetH=math.min(self.H,maxH)
 		if math.abs(targetW-root.Size.X.Offset)>0.5 or math.abs(targetH-root.Size.Y.Offset)>0.5 then
@@ -3617,7 +4290,18 @@ function Lib:CreateModal(cfg)
 		local gAbs=gui.AbsolutePosition
 		local gSz=(gui.AbsoluteSize.X>0)and gui.AbsoluteSize or GetViewport()
 		local mAbs,mSz=win.Main.AbsolutePosition-gAbs,win.Main.AbsoluteSize
+		local sc=Lib.Scale or 1
 		local rSz=root.AbsoluteSize
+		-- Guard against (0,0) AbsoluteSize when ScreenGui.Enabled is false during initial layout restore
+		if rSz.X<=1 or rSz.Y<=1 then
+			local lw=modal.W or root.Size.X.Offset
+			local lh=modal.H or root.Size.Y.Offset
+			rSz=Vector2.new(lw*sc,lh*sc)
+		end
+		if mSz.X<=1 or mSz.Y<=1 then
+			mSz=Vector2.new((win.W or 600)*sc,(win.Minimized and 46 or (win.H or 400))*sc)
+			mAbs=Vector2.new(win.Main.Position.X.Offset,win.Main.Position.Y.Offset)
+		end
 		local gap=10
 		local tx=(side=="left")and (mAbs.X-gap-rSz.X)or (mAbs.X+mSz.X+gap)
 		local ty=Clamp(mAbs.Y,10,math.max(10,gSz.Y-rSz.Y-10))
@@ -3662,8 +4346,9 @@ function Lib:CreateModal(cfg)
 				task.defer(function ()if gui.Parent then modal:PlaceDocked(saved.dock,false)end end)
 			elseif tonumber(saved.x) and tonumber(saved.y) then
 				local ap=root.AnchorPoint
-				local sw=modal.W or cfg.Size.X.Offset
-				local sh=modal.H or cfg.Size.Y.Offset
+				local sc=Lib.Scale or 1
+				local sw=(modal.W or cfg.Size.X.Offset)*sc
+				local sh=(modal.H or cfg.Size.Y.Offset)*sc
 				local vp=GetViewport()
 				local cx=Clamp(tonumber(saved.x),4,math.max(4,vp.X-sw-4))
 				local cy=Clamp(tonumber(saved.y),4,math.max(4,vp.Y-sh-4))
@@ -3929,13 +4614,32 @@ STAGE.Lib_BuildSettingsTab_1=function (self,window)
 		menu:AddLabel("Minimize keybind"):AddKeyPicker("MinimizeKey",{Default=(Lib.MinimizeKey and Lib.MinimizeKey~=Enum.KeyCode.Unknown)and Lib.MinimizeKey.Name or "None",Mode="Always",ChangedCallback=function (k)Lib.MinimizeKey=(typeof(k)==
 		"EnumItem"and k.EnumType==Enum.KeyCode)and k or Enum.KeyCode.Unknown end})
 		menu:AddToggle("NotifyOn",{Text="Notifications",Default=true,Callback=function (v)Lib.NotifyEnabled=v end})
+		menu:AddSlider("NotifyScale",{Text="Notification size",Min=60,Max=150,Default=math.floor((tonumber(Lib.NotifyScale)or 1)*100+0.5),Suffix="%",Tooltip="Adjusts the size of pop-up notifications",Callback=function (v)
+			Lib.NotifyScale=Clamp((tonumber(v)or 100)/100,0.6,1.5)
+			if Lib._LayoutToasts then pcall(Lib._LayoutToasts)end
+		end})
 		menu:AddToggle("HideName",{Text="Hide my name",Default=false,Callback=function (v)window:SetNameHidden(v)end})
 		menu:AddToggle("SmoothDrag",{Text="Smooth drag",Tooltip="Adds gentle glide when dragging (turn off for zero-latency 1:1 dragging)",Default=false,Callback=function (v)Lib.SmoothDrag=(v==true)end})
-		menu:AddToggle("ShowFloatingPill",{Text="Floating pill",Tooltip="Top magnetic pill with FPS that the window morphs into when closed",Default=true,Callback=function (v)
+		menu:AddToggle("ShowFloatingPill",{Text="Floating pill",Tooltip="Top pill with FPS to reopen or minimize the menu",Default=true,Callback=function (v)
 			Lib.ShowPill=(v==true)
-			if v then local p=Lib:CreateFloatingPill()if p then p.Visible=true end
+			if v and not Lib.ForceMobileToggle then local p=Lib:CreateFloatingPill()if p then p.Visible=true end
 			elseif Lib.FloatingPill then Lib.FloatingPill.Visible=false end
 		end})
+		menu:AddToggle("ForceMobileToggle",{Text="Force mobile toggle",Tooltip="Always shows the draggable icon button instead of the desktop pill (useful on tablets with keyboards)",Default=false,Callback=function (v)
+			Lib.ForceMobileToggle=(v==true)
+			if v then
+				local mb=Lib:CreateMobileButton()
+				if mb then mb.Visible=true end
+				if Lib.FloatingPill then Lib.FloatingPill.Visible=false end
+			else
+				if not Lib.Touch and Lib.MobileButton then Lib.MobileButton.Visible=false end
+				if not Lib.Touch and Lib.ShowPill~=false then
+					local p=Lib:CreateFloatingPill()
+					if p then p.Visible=true end
+				end
+			end
+		end})
+		menu:AddSlider("PillSize",{Text="Pill size",Min=28,Max=64,Default=38,Suffix="px",Tooltip="Diameter of the floating pill when minimized/closed",Callback=function (v)Lib:SetPillSize(v)end})
 		menu:AddDropdown("AnimMode",{Text="Animations",Values={"Full","Fast","Off"},Default=1,Callback=function (v)Lib.AnimMode=v or "Full"end})
 		menu:AddSlider("AnimSpeed",{Text="Animation speed",Min=50,Max=200,Default=100,Suffix="%",Tooltip="Global speed multiplier for all UI animations",Callback=function (v)Lib.AnimSpeed=Clamp((tonumber(v)or 100)/100,0.5,2)end})
 		menu:AddButton({Text="Minimize window",Icon="minus",Func=function ()window:SetMinimized(true)end})
@@ -3955,7 +4659,7 @@ STAGE.Lib_BuildSettingsTab_1=function (self,window)
 		menu:AddButton({Text="Unload",Icon="power",Func=function ()Lib:Dialog({Title="Unload "..Lib.Name,Text="This removes the UI and stops everything it started.",
 		Buttons={{Text="Cancel"},{Text="Unload",Primary=true,Callback=function ()Lib:Unload()end}}})end})
 		local look=ui:AddRightGroupbox("Appearance",{Icon="palette"})
-		look:AddDropdown("Theme",{Text="Theme",Values={"Dark","Midnight","Graphite","Mocha","Forest","Light"},Default=1,Callback=function (n)Lib:SetTheme(n)end})
+		look:AddDropdown("Theme",{Text="Theme",Values={"Dark","Midnight","Graphite","Mocha","Forest","Light","Glass"},Default=1,Callback=function (n)Lib:SetTheme(n)end})
 		look:AddDropdown("__Preset",{Text="Accent preset",Values={"Blue","Teal","Violet","Rose","Amber","Red","Green","Mono"},Default=2,IgnoreConfig=true,
 		Callback=function (n)if Lib.Presets[n]and Lib.Options.AccentColor then Lib.Options.AccentColor:SetValue(Lib.Presets[n])end end})
 		look:AddLabel("Accent color"):AddColorPicker("AccentColor",{Default=Lib.Theme.Accent,Rainbow=false})Lib.Options.AccentColor:OnChanged(function (c)Lib:SetAccent(c)end)
