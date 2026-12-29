@@ -5299,195 +5299,387 @@ function Lib:CreateKeyGate(opts)
 	opts=type(opts)=="table" and opts or {}
 	local parent=self.Overlay or self.Gui
 	if not parent or not parent.Parent then return nil end
-	local title=tostring(opts.Title or (self.Name or "Zenth").." Key System")
+	-- Ensure Lucide icon atlas is initialized when CreateKeyGate runs inside loader before CreateWindow!
+	pcall(InitIcons)
+	local title=tostring(opts.Title or (self.Name or "Zenth"))
 	local subtitle=tostring(opts.Subtitle or "Enter your Free (24h) or Premium key to continue.")
 	local logoUri=opts.Logo
 	local defaultKey=tostring(opts.DefaultKey or "")
 	local closed=false
 	local busy=false
+	local dotConn=nil
 
+	-- Backdrop scrim (fades in smoothly)
 	local root=Sink(New("Frame",{
 		Name="ZenthKeyGate",
 		Size=UDim2.fromScale(1,1),
-		BackgroundColor3=self.Theme.Bg,
-		BackgroundTransparency=0.35,
+		BackgroundColor3=Color3.fromRGB(6,8,10),
+		BackgroundTransparency=1,
 		ZIndex=600,
 		Parent=parent,
 	}))
+
 	local card=New("Frame",{
 		Name="Card",
 		AnchorPoint=Vector2.new(0.5,0.5),
-		Position=UDim2.fromScale(0.5,0.5),
-		Size=UDim2.fromOffset(390,268),
+		Position=UDim2.new(0.5,0,0.5,14),
+		Size=UDim2.fromOffset(408,296),
 		BackgroundTransparency=0,
 		Theme={BackgroundColor3="Surface"},
 		ZIndex=601,
 		Parent=root,
 	})
-	Corner(card,12)
-	Stroke(card,"Stroke",1,0.45)
-	AddShadow(card,12,72,0.28,8)
-	local cScale=New("UIScale",{Scale=0.92,Parent=card})
+	Corner(card,14)
+	local cardStroke=Stroke(card,"Stroke",1,0.42)
+	AddShadow(card,14,84,0.32,12)
+	local cScale=New("UIScale",{Scale=0.94,Parent=card})
 	New("Frame",{
 		Name="TopHighlight",
-		Size=UDim2.new(1,-24,0,1),
-		Position=UDim2.fromOffset(12,0),
+		Size=UDim2.new(1,-44,0,1),
+		Position=UDim2.fromOffset(22,0),
 		BackgroundColor3=WHITE,
-		BackgroundTransparency=0.92,
+		BackgroundTransparency=0.88,
 		BorderSizePixel=0,
-		ZIndex=604,
+		ZIndex=605,
 		Parent=card,
 	})
 
-	-- Header row
-	local head=New("Frame",{Position=UDim2.fromOffset(18,16),Size=UDim2.new(1,-36,0,42),BackgroundTransparency=1,ZIndex=602,Parent=card})
-	local iconHolder=New("Frame",{Size=UDim2.fromOffset(36,36),Position=UDim2.fromOffset(0,3),BackgroundTransparency=0,Theme={BackgroundColor3="Card"},ZIndex=602,Parent=head})
-	Corner(iconHolder,8)
-	Stroke(iconHolder,"Stroke",1,0.55)
+	-- Topbar matching web Key Portal (divider + clean logo without nested box + KEY PORTAL eyebrow)
+	local topbar=New("Frame",{Size=UDim2.new(1,0,0,50),BackgroundTransparency=0.96,Theme={BackgroundColor3="Text"},ZIndex=602,Parent=card})
+	New("Frame",{Position=UDim2.new(0,0,1,-1),Size=UDim2.new(1,0,0,1),BackgroundTransparency=0.58,Theme={BackgroundColor3="Stroke"},ZIndex=603,Parent=topbar})
+
 	local hasLogo=type(logoUri)=="string" and logoUri~=""
 	if hasLogo then
-		local li=New("ImageLabel",{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),Size=UDim2.fromOffset(26,26),BackgroundTransparency=1,Image=logoUri,ZIndex=603,Parent=iconHolder})
-		Corner(li,5)
+		local li=New("ImageLabel",{
+			Name="Logo",
+			AnchorPoint=Vector2.new(0,0.5),
+			Position=UDim2.new(0,18,0.5,0),
+			Size=UDim2.fromOffset(24,24),
+			BackgroundTransparency=1,
+			Image=logoUri,
+			ZIndex=603,
+			Parent=topbar,
+		})
+		Corner(li,6)
+		-- One-shot diagonal sheen glint across logo matching web portal & Prism intro
+		local lSheen=New("Frame",{Size=UDim2.fromScale(1,1),BackgroundColor3=WHITE,BackgroundTransparency=0,BorderSizePixel=0,ZIndex=604,Parent=li})
+		Corner(lSheen,6)
+		local lsGrad=New("UIGradient",{
+			Rotation=35,
+			Offset=Vector2.new(-1,0),
+			Transparency=NumberSequence.new({
+				NumberSequenceKeypoint.new(0,1),
+				NumberSequenceKeypoint.new(0.38,1),
+				NumberSequenceKeypoint.new(0.50,0.35),
+				NumberSequenceKeypoint.new(0.62,1),
+				NumberSequenceKeypoint.new(1,1),
+			}),
+			Parent=lSheen,
+		})
+		task.delay(0.28,function ()
+			if lsGrad and lsGrad.Parent then
+				TweenService:Create(lsGrad,TweenInfo.new(0.65,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),{Offset=Vector2.new(1,0)}):Play()
+				task.delay(0.68,function ()if lSheen and lSheen.Parent then lSheen:Destroy()end end)
+			end
+		end)
 	else
-		Lib.Icon("key-round",18,"Accent",{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),ZIndex=603,Parent=iconHolder},"K")
+		Lib.Icon("key-round",18,"Accent",{AnchorPoint=Vector2.new(0,0.5),Position=UDim2.new(0,18,0.5,0),ZIndex=603,Parent=topbar})
 	end
-	New("TextLabel",{Text=title,Font=Lib.FontBold,TextSize=16,Position=UDim2.fromOffset(48,2),Size=UDim2.new(1,-80,0,20),TextXAlignment=LEFT,ZIndex=602,Theme={TextColor3="Text"},Parent=head})
-	New("TextLabel",{Text=subtitle,Font=Lib.Font,TextSize=11,Position=UDim2.fromOffset(48,22),Size=UDim2.new(1,-52,0,16),TextXAlignment=LEFT,TextTruncate=Enum.TextTruncate.AtEnd,ZIndex=602,Theme={TextColor3="SubText"},Parent=head})
 
-	local closeBtn=IconButton(head,"x","×",24,"Close","Bad")
-	closeBtn.Button.AnchorPoint=Vector2.new(1,0)
-	closeBtn.Button.Position=UDim2.fromScale(1,0)
-	closeBtn.Button.ZIndex=603
+	New("TextLabel",{
+		Text=title:gsub("%s*Key System%s*$",""),
+		Font=Lib.FontBold,
+		TextSize=14,
+		Position=UDim2.fromOffset(50,0),
+		Size=UDim2.new(0,120,1,0),
+		TextXAlignment=LEFT,
+		ZIndex=603,
+		Theme={TextColor3="Text"},
+		Parent=topbar,
+	})
+	local tag=New("Frame",{
+		AnchorPoint=Vector2.new(0,0.5),
+		Position=UDim2.new(0,98,0.5,0),
+		Size=UDim2.fromOffset(72,18),
+		BackgroundTransparency=0.25,
+		Theme={BackgroundColor3="Field"},
+		ZIndex=603,
+		Parent=topbar,
+	})
+	Corner(tag,4)
+	Stroke(tag,"Stroke",1,0.55)
+	New("TextLabel",{
+		Text="KEY PORTAL",
+		Font=Lib.FontBold,
+		TextSize=9,
+		Size=UDim2.fromScale(1,1),
+		TextXAlignment=CENTER,
+		ZIndex=604,
+		Theme={TextColor3="Dim"},
+		Parent=tag,
+	})
+
+	local closeBtn=New("TextButton",{
+		Text="",
+		AutoButtonColor=false,
+		AnchorPoint=Vector2.new(1,0.5),
+		Position=UDim2.new(1,-14,0.5,0),
+		Size=UDim2.fromOffset(26,26),
+		BackgroundTransparency=1,
+		Theme={BackgroundColor3="Field"},
+		ZIndex=603,
+		Parent=topbar,
+	})
+	Corner(closeBtn,6)
+	local closeIco=Lib.Icon("x",15,"SubText",{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),ZIndex=604,Parent=closeBtn},"×")
+	closeBtn.MouseEnter:Connect(function ()
+		Tween(closeBtn,{BackgroundTransparency=0.35},0.10)
+		Tint(closeIco,Lib.Theme.Bad,0.10)
+	end)
+	closeBtn.MouseLeave:Connect(function ()
+		Tween(closeBtn,{BackgroundTransparency=1},0.12)
+		Tint(closeIco,Lib.Theme.SubText,0.12)
+	end)
+
+	-- Body
+	local body=New("Frame",{Position=UDim2.fromOffset(22,66),Size=UDim2.new(1,-44,1,-82),BackgroundTransparency=1,ZIndex=602,Parent=card})
+	New("TextLabel",{
+		Text="Enter your license key",
+		Font=Lib.FontBold,
+		TextSize=17,
+		Size=UDim2.new(1,0,0,22),
+		TextXAlignment=LEFT,
+		ZIndex=602,
+		Theme={TextColor3="Text"},
+		Parent=body,
+	})
+	New("TextLabel",{
+		Text=subtitle,
+		Font=Lib.Font,
+		TextSize=12,
+		Position=UDim2.fromOffset(0,24),
+		Size=UDim2.new(1,0,0,18),
+		TextXAlignment=LEFT,
+		TextTruncate=Enum.TextTruncate.AtEnd,
+		ZIndex=602,
+		Theme={TextColor3="SubText"},
+		Parent=body,
+	})
 
 	-- Key input + Paste button
-	local inputRow=New("Frame",{Position=UDim2.fromOffset(18,76),Size=UDim2.new(1,-36,0,38),BackgroundTransparency=1,ZIndex=602,Parent=card})
-	local boxWrap=New("Frame",{Size=UDim2.new(1,-76,1,0),BackgroundTransparency=0,Theme={BackgroundColor3="Field"},ZIndex=602,Parent=inputRow})
-	Corner(boxWrap,7)
-	local boxStroke=Stroke(boxWrap,"Stroke",1,0.45)
-	Lib.Icon("key",14,"Dim",{AnchorPoint=Vector2.new(0,0.5),Position=UDim2.new(0,11,0.5,0),ZIndex=603,Parent=boxWrap},"K")
+	local inputRow=New("Frame",{Position=UDim2.fromOffset(0,56),Size=UDim2.new(1,0,0,40),BackgroundTransparency=1,ZIndex=602,Parent=body})
+	local boxWrap=New("Frame",{Size=UDim2.new(1,-84,1,0),Position=UDim2.fromOffset(0,0),BackgroundTransparency=0,Theme={BackgroundColor3="Bg"},ZIndex=602,Parent=inputRow})
+	Corner(boxWrap,8)
+	local boxStroke=Stroke(boxWrap,"Stroke",1,0.4)
+	local keyIco=Lib.Icon("key-round",14,"Dim",{AnchorPoint=Vector2.new(0,0.5),Position=UDim2.new(0,12,0.5,0),ZIndex=603,Parent=boxWrap},"")
 	local keyBox=New("TextBox",{
 		Text=defaultKey,
 		PlaceholderText="ZNTH-XXXX-XXXX-XXXX",
 		PlaceholderColor3=self.Theme.Dim,
-		Font=Lib.Font,
+		Font=Lib.FontBold,
 		TextSize=12,
 		ClearTextOnFocus=false,
-		Position=UDim2.fromOffset(32,0),
-		Size=UDim2.new(1,-40,1,0),
+		Position=UDim2.fromOffset(34,0),
+		Size=UDim2.new(1,-42,1,0),
 		TextXAlignment=LEFT,
 		ZIndex=603,
 		Theme={TextColor3="Text"},
 		Parent=boxWrap,
 	})
-	keyBox.Focused:Connect(function ()Tween(boxStroke,{Color=Lib.Theme.Accent,Transparency=0.25},0.12)end)
-	keyBox.FocusLost:Connect(function ()Tween(boxStroke,{Color=Lib.Theme.Stroke,Transparency=0.45},0.14)end)
+	keyBox.Focused:Connect(function ()
+		Tween(boxStroke,{Color=Lib.Theme.Accent,Transparency=0.2},0.12)
+		Tint(keyIco,Lib.Theme.Accent,0.12)
+	end)
+	keyBox.FocusLost:Connect(function ()
+		Tween(boxStroke,{Color=Lib.Theme.Stroke,Transparency=0.4},0.14)
+		Tint(keyIco,Lib.Theme.Dim,0.14)
+	end)
+
+	local function wirePressScale(btn,scObj,restSc)
+		btn.MouseButton1Down:Connect(function ()
+			Tween(scObj,{Scale=restSc*0.97},0.07,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
+		end)
+		btn.MouseButton1Up:Connect(function ()
+			Tween(scObj,{Scale=restSc},0.12,Enum.EasingStyle.Back,Enum.EasingDirection.Out)
+		end)
+		btn.MouseLeave:Connect(function ()
+			Tween(scObj,{Scale=restSc},0.12,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
+		end)
+	end
 
 	local pasteBtn=New("TextButton",{
-		Text="Paste",
-		Font=Lib.FontBold,
-		TextSize=12,
+		Text="",
+		AutoButtonColor=false,
 		AnchorPoint=Vector2.new(1,0),
 		Position=UDim2.fromScale(1,0),
-		Size=UDim2.fromOffset(68,38),
+		Size=UDim2.fromOffset(76,40),
 		BackgroundTransparency=0,
-		Theme={BackgroundColor3="Field",TextColor3="Text"},
+		Theme={BackgroundColor3="Field"},
 		ZIndex=602,
 		Parent=inputRow,
 	})
-	Corner(pasteBtn,7)
-	Stroke(pasteBtn,"Stroke",1,0.45)
-	pasteBtn.MouseEnter:Connect(function ()Tween(pasteBtn,{BackgroundColor3=Lib.Theme.FieldHover},0.1)end)
-	pasteBtn.MouseLeave:Connect(function ()Tween(pasteBtn,{BackgroundColor3=Lib.Theme.Field},0.12)end)
+	Corner(pasteBtn,8)
+	local pasteStroke=Stroke(pasteBtn,"Stroke",1,0.42)
+	local pasteScale=New("UIScale",{Scale=1,Parent=pasteBtn})
+	local pasteIco=Lib.Icon("clipboard",13,"SubText",{AnchorPoint=Vector2.new(0,0.5),Position=UDim2.new(0,12,0.5,0),ZIndex=603,Parent=pasteBtn})
+	local pasteTxt=New("TextLabel",{Text="Paste",Font=Lib.FontBold,TextSize=12,Position=UDim2.fromOffset(29,0),Size=UDim2.new(1,-34,1,0),TextXAlignment=LEFT,ZIndex=603,Theme={TextColor3="Text"},Parent=pasteBtn})
+	pasteBtn.MouseEnter:Connect(function ()
+		Tween(pasteBtn,{BackgroundColor3=Lib.Theme.FieldHover},0.1)
+		Tween(pasteStroke,{Transparency=0.25},0.1)
+		Tint(pasteIco,Lib.Theme.Text,0.1)
+	end)
+	pasteBtn.MouseLeave:Connect(function ()
+		Tween(pasteBtn,{BackgroundColor3=Lib.Theme.Field},0.12)
+		Tween(pasteStroke,{Transparency=0.42},0.12)
+		Tint(pasteIco,Lib.Theme.SubText,0.12)
+	end)
+	wirePressScale(pasteBtn,pasteScale,1)
 
-	-- Status message
+	-- Animated status row (minimal dot + text, no boxed background)
+	local statRow=New("Frame",{Position=UDim2.fromOffset(0,104),Size=UDim2.new(1,0,0,18),BackgroundTransparency=1,ZIndex=602,Parent=body})
+	local statDot=New("Frame",{AnchorPoint=Vector2.new(0,0.5),Position=UDim2.new(0,2,0.5,0),Size=UDim2.fromOffset(6,6),BackgroundTransparency=0.25,Theme={BackgroundColor3="Dim"},ZIndex=603,Parent=statRow})
+	Corner(statDot,3)
 	local statusLbl=New("TextLabel",{
 		Text="Waiting for key...",
 		Font=Lib.Font,
 		TextSize=11,
-		Position=UDim2.fromOffset(20,122),
-		Size=UDim2.new(1,-40,0,18),
+		Position=UDim2.fromOffset(14,0),
+		Size=UDim2.new(1,-14,1,0),
 		TextXAlignment=LEFT,
 		TextTruncate=Enum.TextTruncate.AtEnd,
 		ZIndex=602,
 		Theme={TextColor3="Dim"},
-		Parent=card,
+		Parent=statRow,
 	})
 
-	-- Primary Verify button
+	-- Primary Verify & Launch button
 	local verifyBtn=New("TextButton",{
+		Text="",
+		AutoButtonColor=false,
+		Position=UDim2.fromOffset(0,130),
+		Size=UDim2.new(1,0,0,40),
+		BackgroundTransparency=0,
+		Theme={BackgroundColor3="Accent"},
+		ZIndex=602,
+		Parent=body,
+	})
+	Corner(verifyBtn,9)
+	local verifyScale=New("UIScale",{Scale=1,Parent=verifyBtn})
+	local verifyLbl=New("TextLabel",{
 		Text="Verify & Launch",
 		Font=Lib.FontBold,
 		TextSize=13,
-		Position=UDim2.fromOffset(18,148),
-		Size=UDim2.new(1,-36,0,38),
-		BackgroundTransparency=0,
-		Theme={BackgroundColor3="Accent",TextColor3="OnAccent"},
-		ZIndex=602,
-		Parent=card,
-	})
-	Corner(verifyBtn,8)
-	if AttachRipple then pcall(AttachRipple,verifyBtn)end
-
-	-- Secondary action row (Free 24h + Buy Premium)
-	local actRow=New("Frame",{Position=UDim2.fromOffset(18,196),Size=UDim2.new(1,-36,0,34),BackgroundTransparency=1,ZIndex=602,Parent=card})
-	local freeBtn=New("TextButton",{
-		Text="Get Free Key (24h)",
-		Font=Lib.FontBold,
-		TextSize=11,
-		Size=UDim2.new(0.5,-4,1,0),
-		BackgroundTransparency=0,
-		Theme={BackgroundColor3="Card",TextColor3="Text"},
-		ZIndex=602,
-		Parent=actRow,
-	})
-	Corner(freeBtn,7)
-	Stroke(freeBtn,"Stroke",1,0.5)
-	local buyBtn=New("TextButton",{
-		Text="Buy Premium",
-		Font=Lib.FontBold,
-		TextSize=11,
-		AnchorPoint=Vector2.new(1,0),
-		Position=UDim2.fromScale(1,0),
-		Size=UDim2.new(0.5,-4,1,0),
-		BackgroundTransparency=0,
-		Theme={BackgroundColor3="Card",TextColor3="Accent"},
-		ZIndex=602,
-		Parent=actRow,
-	})
-	Corner(buyBtn,7)
-	Stroke(buyBtn,"Stroke",1,0.5)
-
-	New("TextLabel",{
-		Text="Keys are bound to your device (HWID) on first activation.",
-		Font=Lib.Font,
-		TextSize=10,
-		Position=UDim2.fromOffset(18,238),
-		Size=UDim2.new(1,-36,0,16),
+		Size=UDim2.fromScale(1,1),
 		TextXAlignment=CENTER,
-		ZIndex=602,
-		Theme={TextColor3="Dim"},
-		Parent=card,
+		ZIndex=604,
+		Theme={TextColor3="OnAccent"},
+		Parent=verifyBtn,
 	})
+	if AttachRipple then pcall(AttachRipple,verifyBtn)end
+	verifyBtn.MouseEnter:Connect(function ()
+		if not busy then Tween(verifyScale,{Scale=1.012},0.12,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)end
+	end)
+	wirePressScale(verifyBtn,verifyScale,1)
+
+	-- Split secondary row (Free 24h + Buy Premium)
+	local actRow=New("Frame",{Position=UDim2.fromOffset(0,180),Size=UDim2.new(1,0,0,34),BackgroundTransparency=1,ZIndex=602,Parent=body})
+	local function makeSecBtn(xScale,xOff,label,iconName,txtTheme,icoTheme)
+		local b=New("TextButton",{
+			Text="",
+			AutoButtonColor=false,
+			AnchorPoint=Vector2.new(xScale==1 and 1 or 0,0),
+			Position=UDim2.new(xScale,0,0,0),
+			Size=UDim2.new(0.5,-5,1,0),
+			BackgroundTransparency=0,
+			Theme={BackgroundColor3="Card"},
+			ZIndex=602,
+			Parent=actRow,
+		})
+		Corner(b,8)
+		local st=Stroke(b,"Stroke",1,0.5)
+		local sc=New("UIScale",{Scale=1,Parent=b})
+		local wrap=New("Frame",{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),Size=UDim2.new(0,0,1,0),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,ZIndex=603,Parent=b})
+		List(wrap,6,Enum.FillDirection.Horizontal,Enum.HorizontalAlignment.Center,Enum.VerticalAlignment.Center)
+		local ic=Lib.Icon(iconName,13,icoTheme,{LayoutOrder=1,ZIndex=603,Parent=wrap})
+		local tl=New("TextLabel",{Text=label,Font=Lib.FontBold,TextSize=11,AutomaticSize=Enum.AutomaticSize.X,Size=UDim2.new(0,0,1,0),LayoutOrder=2,ZIndex=603,Theme={TextColor3=txtTheme},Parent=wrap})
+		b.MouseEnter:Connect(function ()
+			Tween(b,{BackgroundColor3=Lib.Theme.FieldHover},0.1)
+			Tween(st,{Transparency=0.3},0.1)
+		end)
+		b.MouseLeave:Connect(function ()
+			Tween(b,{BackgroundColor3=Lib.Theme.Card},0.12)
+			Tween(st,{Transparency=0.5},0.12)
+		end)
+		wirePressScale(b,sc,1)
+		return b,ic,tl
+	end
+	local freeBtn=makeSecBtn(0,0,"Get Free Key (24h)","external-link","Text","SubText")
+	local buyBtn=makeSecBtn(1,0,"Buy Premium","crown","Accent","Accent")
+
+	-- Subtle device-bound footer with shield icon (no box)
+	local footWrap=New("Frame",{AnchorPoint=Vector2.new(0.5,1),Position=UDim2.new(0.5,0,1,2),Size=UDim2.new(0,0,0,16),AutomaticSize=Enum.AutomaticSize.X,BackgroundTransparency=1,ZIndex=602,Parent=body})
+	List(footWrap,5,Enum.FillDirection.Horizontal,Enum.HorizontalAlignment.Center,Enum.VerticalAlignment.Center)
+	Lib.Icon("shield-check",12,"Dim",{LayoutOrder=1,ZIndex=602,Parent=footWrap})
+	New("TextLabel",{Text="Device-bound (HWID)  ·  Saved automatically",Font=Lib.Font,TextSize=10,AutomaticSize=Enum.AutomaticSize.X,Size=UDim2.new(0,0,1,0),LayoutOrder=2,ZIndex=602,Theme={TextColor3="Dim"},Parent=footWrap})
+
+	local function shakeInput()
+		local seq={-7,7,-5,5,-2,0}
+		task.spawn(function ()
+			Tween(boxStroke,{Color=Lib.Theme.Bad,Transparency=0.1},0.08)
+			for _,ox in ipairs(seq)do
+				if closed or not boxWrap.Parent then break end
+				Tween(boxWrap,{Position=UDim2.fromOffset(ox,0)},0.045,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut)
+				task.wait(0.045)
+			end
+			if boxWrap and boxWrap.Parent then boxWrap.Position=UDim2.fromOffset(0,0)end
+			task.delay(0.55,function ()
+				if not closed and boxStroke and boxStroke.Parent then
+					Tween(boxStroke,{Color=Lib.Theme.Stroke,Transparency=0.4},0.2)
+				end
+			end)
+		end)
+	end
+
+	local function stopDotAnim()
+		if dotConn then dotConn:Disconnect() dotConn=nil end
+	end
 
 	local api={}
 	function api:SetStatus(msg,kind)
 		if not statusLbl or not statusLbl.Parent then return end
-		statusLbl.Text=tostring(msg or "")
 		local col=(kind=="success" and Lib.Theme.Good) or (kind=="error" and Lib.Theme.Bad) or (kind=="warn" and Lib.Theme.Warn) or (kind=="info" and Lib.Theme.Accent) or Lib.Theme.Dim
+		statusLbl.Text=tostring(msg or "")
 		statusLbl.TextColor3=col
+		statDot.BackgroundColor3=col
+		statDot.BackgroundTransparency=0
+		statusLbl.TextTransparency=0.55
+		Tween(statusLbl,{TextTransparency=0},0.16,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
 	end
 	function api:SetBusy(state)
 		busy=state==true
-		verifyBtn.Text=busy and "Verifying..." or "Verify & Launch"
-		verifyBtn.AutoButtonColor=not busy
+		stopDotAnim()
+		verifyBtn.Active=not busy
+		if busy then
+			local t0=os.clock()
+			verifyLbl.Text="Verifying"
+			dotConn=RunService.Heartbeat:Connect(function ()
+				if closed or not busy or not verifyLbl.Parent then stopDotAnim() return end
+				local n=math.floor((os.clock()-t0)*3)%4
+				verifyLbl.Text="Verifying"..string.rep(".",n)
+			end)
+		else
+			verifyLbl.Text="Verify & Launch"
+		end
 	end
 	function api:Destroy()
 		if closed then return end
 		closed=true
+		stopDotAnim()
 		if root and root.Parent then
-			local tw=Tween(cScale,{Scale=0.92},0.16,Enum.EasingStyle.Quad,Enum.EasingDirection.In)
-			Tween(root,{BackgroundTransparency=1},0.18,Enum.EasingStyle.Quad,Enum.EasingDirection.In)
-			task.delay(0.18,function ()if root and root.Parent then pcall(function ()root:Destroy()end)end end)
+			local tw=Tween(cScale,{Scale=0.94},0.18,Enum.EasingStyle.Quad,Enum.EasingDirection.In)
+			Tween(card,{Position=UDim2.new(0.5,0,0.5,12)},0.18,Enum.EasingStyle.Quad,Enum.EasingDirection.In)
+			Tween(root,{BackgroundTransparency=1},0.20,Enum.EasingStyle.Quad,Enum.EasingDirection.In)
+			task.delay(0.22,function ()if root and root.Parent then pcall(function ()root:Destroy()end)end end)
 			return tw
 		end
 	end
@@ -5497,6 +5689,7 @@ function Lib:CreateKeyGate(opts)
 		local key=tostring(keyBox.Text or ""):gsub("^%s+",""):gsub("%s+$","")
 		if key=="" then
 			api:SetStatus("Please enter a key first.","warn")
+			shakeInput()
 			return
 		end
 		if type(opts.OnVerify)~="function" then
@@ -5510,11 +5703,15 @@ function Lib:CreateKeyGate(opts)
 			if closed then return end
 			api:SetBusy(false)
 			if okCall and okRes then
+				verifyLbl.Text="Verified  ✓"
+				Tween(verifyBtn,{BackgroundColor3=Lib.Theme.Good},0.16)
+				Tween(cardStroke,{Color=Lib.Theme.Good,Transparency=0.35},0.16)
 				api:SetStatus(tostring(msg or "Key verified! Launching..."),"success")
-				task.wait(0.35)
+				task.wait(0.45)
 				api:Destroy()
 				if type(opts.OnSuccess)=="function" then pcall(opts.OnSuccess,key,msg)end
 			else
+				shakeInput()
 				api:SetStatus(tostring(okCall and (msg or "Invalid key.") or okRes),"error")
 			end
 		end)
@@ -5524,7 +5721,15 @@ function Lib:CreateKeyGate(opts)
 		local okC,clip=pcall(function ()if getclipboard then return getclipboard()end end)
 		if okC and type(clip)=="string" and clip~="" then
 			keyBox.Text=clip:gsub("%s+","")
+			pasteTxt.Text="Done"
+			Tint(pasteIco,Lib.Theme.Good,0.08)
 			api:SetStatus("Pasted key from clipboard.","info")
+			task.delay(1.1,function ()
+				if pasteTxt and pasteTxt.Parent then
+					pasteTxt.Text="Paste"
+					Tint(pasteIco,Lib.Theme.SubText,0.12)
+				end
+			end)
 		else
 			api:SetStatus("Clipboard is empty or unavailable.","warn")
 		end
@@ -5544,12 +5749,15 @@ function Lib:CreateKeyGate(opts)
 			api:SetStatus("Premium store URL not configured yet.","warn")
 		end
 	end)
-	closeBtn.Button.Activated:Connect(function ()
+	closeBtn.Activated:Connect(function ()
 		api:Destroy()
 		if type(opts.OnClose)=="function" then pcall(opts.OnClose)end
 	end)
 
-	Tween(cScale,{Scale=1},0.22,Enum.EasingStyle.Back,Enum.EasingDirection.Out)
+	-- Smooth entrance animation (fade scrim + rise card + spring scale)
+	Tween(root,{BackgroundTransparency=0.42},0.26,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
+	Tween(card,{Position=UDim2.new(0.5,0,0.5,0)},0.34,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+	Tween(cScale,{Scale=1},0.32,Enum.EasingStyle.Back,Enum.EasingDirection.Out)
 	if defaultKey~="" and opts.AutoVerify~=false and type(opts.OnVerify)=="function" then
 		task.defer(doVerify)
 	end
