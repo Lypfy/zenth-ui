@@ -2713,7 +2713,7 @@ end function Elements:AddDropdown(idx,info)
 		Corner(field,5)Lib:_Glass(field,0.7)local fieldStroke=Stroke(field,"Stroke",1,0.3)
 		local valueLabel=New("TextLabel",{Text="",TextSize=13,Size=UDim2.new(1,info.Locked and -52 or -34,1,0),Position=UDim2.fromOffset(10,0),TextXAlignment=LEFT,TextTruncate=Enum.TextTruncate.AtEnd,Parent=field})
 		local chevron=Lib.Icon("chevron-down",14,"Dim",{AnchorPoint=Vector2.new(1,0.5),Position=UDim2.new(1,-8,0.5,0),Parent=field},"v")
-		if info.Locked then valueLabel.TextTransparency=0.35 Lib.Icon("lock",12,"Warn",{AnchorPoint=Vector2.new(1,0.5),Position=UDim2.new(1,-26,0.5,0),ZIndex=2,Parent=field},"L")endlocal function DisplayText()
+		if info.Locked then valueLabel.TextTransparency=0.35 Lib.Icon("lock",12,"Warn",{AnchorPoint=Vector2.new(1,0.5),Position=UDim2.new(1,-26,0.5,0),ZIndex=2,Parent=field},"L")end local function DisplayText()
 				if info.Multi then
 						local picked={}for _,v in ipairs(obj.Values)do if obj.Value[v]then table.insert(picked,v)end end if #picked==0 then return info.Placeholder,true end
 						if #picked<=2 then return table.concat(picked,", "),false end return #picked.." selected",false
