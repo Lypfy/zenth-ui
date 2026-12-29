@@ -5693,15 +5693,27 @@ function Lib:CreateKeyGate(opts)
 		}),
 		Parent=bow,
 	})
-	New("Frame",{
-		Position=UDim2.fromOffset(14,1),
-		Size=UDim2.new(1,-28,0,1),
-		BackgroundColor3=WHITE,
-		BackgroundTransparency=0.45,
-		BorderSizePixel=0,
-		ZIndex=608,
+	New("UIStroke",{
+		Thickness=1,
+		Color=WHITE,
+		Transparency=0.55,
+		ApplyStrokeMode=Enum.ApplyStrokeMode.Border,
 		Parent=bow,
-	})
+	}):SetAttribute("curvedRim",true)
+	do
+		local rim=bow:FindFirstChildOfClass("UIStroke")
+		if rim then
+			New("UIGradient",{
+				Rotation=90,
+				Transparency=NumberSequence.new({
+					NumberSequenceKeypoint.new(0,0.18),
+					NumberSequenceKeypoint.new(0.45,0.68),
+					NumberSequenceKeypoint.new(1,0.92),
+				}),
+				Parent=rim,
+			})
+		end
+	end
 	local hasLogo=type(logoUri)=="string" and logoUri~=""
 	if hasLogo then
 		local li=New("ImageLabel",{
@@ -5953,19 +5965,18 @@ function Lib:CreateKeyGate(opts)
 	local gkStroke=New("UIStroke",{
 		Thickness=1,
 		Color=WHITE,
-		Transparency=0.82,
+		Transparency=0.72,
 		ApplyStrokeMode=Enum.ApplyStrokeMode.Border,
 		Parent=getKeyBtn,
 	})
-	local gkTop=New("Frame",{
-		AnchorPoint=Vector2.new(0.5,0),
-		Position=UDim2.new(0.5,0,0,1),
-		Size=UDim2.new(1,-34,0,1),
-		BackgroundColor3=WHITE,
-		BackgroundTransparency=0.88,
-		BorderSizePixel=0,
-		ZIndex=605,
-		Parent=getKeyBtn,
+	New("UIGradient",{
+		Rotation=90,
+		Transparency=NumberSequence.new({
+			NumberSequenceKeypoint.new(0,0.22),
+			NumberSequenceKeypoint.new(0.55,0.62),
+			NumberSequenceKeypoint.new(1,0.88),
+		}),
+		Parent=gkStroke,
 	})
 	local gkWrap=New("Frame",{
 		AnchorPoint=Vector2.new(0.5,0.5),
@@ -5992,15 +6003,13 @@ function Lib:CreateKeyGate(opts)
 	local gkArrow=Lib.Icon("arrow-up-right",14,"Text",{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),ZIndex=605,Parent=gkArrowSlot},"↗")
 	getKeyBtn.MouseEnter:Connect(function ()
 		Tween(getKeyBtn,{BackgroundColor3=colBtnDarkH,BackgroundTransparency=0.02},0.12)
-		Tween(gkStroke,{Transparency=0.64},0.12)
-		Tween(gkTop,{BackgroundTransparency=0.72},0.12)
+		Tween(gkStroke,{Transparency=0.45},0.12)
 		Tween(gkArrow,{Position=UDim2.new(0.5,2,0.5,-2)},0.16,Enum.EasingStyle.Back,Enum.EasingDirection.Out)
 		Tint(gkArrow,accent:Lerp(WHITE,0.35),0.12)
 	end)
 	getKeyBtn.MouseLeave:Connect(function ()
 		Tween(getKeyBtn,{BackgroundColor3=colBtnDark,BackgroundTransparency=0.06},0.14)
-		Tween(gkStroke,{Transparency=0.82},0.14)
-		Tween(gkTop,{BackgroundTransparency=0.88},0.14)
+		Tween(gkStroke,{Transparency=0.72},0.14)
 		Tween(gkArrow,{Position=UDim2.fromScale(0.5,0.5)},0.14,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
 		Tint(gkArrow,WHITE,0.14)
 	end)
@@ -6031,19 +6040,18 @@ function Lib:CreateKeyGate(opts)
 	local rdStroke=New("UIStroke",{
 		Thickness=1,
 		Color=WHITE,
-		Transparency=0.80,
+		Transparency=0.72,
 		ApplyStrokeMode=Enum.ApplyStrokeMode.Border,
 		Parent=redeemBtn,
 	})
-	local rdTop=New("Frame",{
-		AnchorPoint=Vector2.new(0.5,0),
-		Position=UDim2.new(0.5,0,0,1),
-		Size=UDim2.new(1,-34,0,1),
-		BackgroundColor3=WHITE,
-		BackgroundTransparency=0.72,
-		BorderSizePixel=0,
-		ZIndex=605,
-		Parent=redeemBtn,
+	New("UIGradient",{
+		Rotation=90,
+		Transparency=NumberSequence.new({
+			NumberSequenceKeypoint.new(0,0.18),
+			NumberSequenceKeypoint.new(0.55,0.62),
+			NumberSequenceKeypoint.new(1,0.90),
+		}),
+		Parent=rdStroke,
 	})
 	local redeemLbl=New("TextLabel",{
 		Text="Redeem",
@@ -6072,14 +6080,12 @@ function Lib:CreateKeyGate(opts)
 		if hasText then
 			setRedeemGrad(accent:Lerp(WHITE,0.72),accent:Lerp(Color3.fromRGB(24,108,104),0.12))
 			Tween(redeemBtn,{BackgroundTransparency=0},0.16)
-			Tween(rdStroke,{Transparency=0.42},0.16)
-			Tween(rdTop,{BackgroundTransparency=0.35},0.16)
+			Tween(rdStroke,{Transparency=0.35},0.16)
 			Tween(redeemLbl,{TextColor3=Color3.fromRGB(10,16,18),TextTransparency=0},0.16)
 		else
 			setRedeemGrad(Color3.fromRGB(52,58,66),Color3.fromRGB(34,38,44))
 			Tween(redeemBtn,{BackgroundTransparency=0.14},0.16)
-			Tween(rdStroke,{Transparency=0.82},0.16)
-			Tween(rdTop,{BackgroundTransparency=0.84},0.16)
+			Tween(rdStroke,{Transparency=0.72},0.16)
 			Tween(redeemLbl,{TextColor3=WHITE,TextTransparency=0.48},0.16)
 		end
 	end
