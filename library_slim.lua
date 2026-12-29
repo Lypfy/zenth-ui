@@ -5348,8 +5348,18 @@ function Lib:CreateKeyGate(opts)
 		return cB:Lerp(cC,(t-0.5)*2)
 	end
 
+	-- Detect low Roblox graphics (Quality 1-2 disables/weakens GPU BlurEffect)
+	local lowGfx=false
+	pcall(function ()
+		local ql=UserSettings():GetService("UserGameSettings").SavedQualityLevel
+		if ql==Enum.SavedQualitySetting.QualityLevel1 or ql==Enum.SavedQualitySetting.QualityLevel2 then
+			lowGfx=true
+		end
+	end)
+
 	-- Full-screen frosted backdrop using UIGradient + Transparency + Lighting.BlurEffect
-	-- (No oval UICorner glow frame.)
+	-- Lighter scrim lets real BlurEffect bokeh shine through on Medium/High graphics;
+	-- slightly deeper scrim keeps legibility when Roblox disables blur on Quality 1-2.
 	local root=Sink(New("Frame",{
 		Name="ZenthKeyGate",
 		Size=UDim2.fromScale(1,1),
@@ -5363,13 +5373,13 @@ function Lib:CreateKeyGate(opts)
 		Rotation=90,
 		Color=ColorSequence.new({
 			ColorSequenceKeypoint.new(0,colBgTop),
-			ColorSequenceKeypoint.new(0.46,colBgMid),
+			ColorSequenceKeypoint.new(0.48,colBgMid),
 			ColorSequenceKeypoint.new(1,colBgBot),
 		}),
 		Transparency=NumberSequence.new({
-			NumberSequenceKeypoint.new(0,0.22),
-			NumberSequenceKeypoint.new(0.48,0.14),
-			NumberSequenceKeypoint.new(1,0.06),
+			NumberSequenceKeypoint.new(0,lowGfx and 0.36 or 0.56),
+			NumberSequenceKeypoint.new(0.48,lowGfx and 0.26 or 0.42),
+			NumberSequenceKeypoint.new(1,lowGfx and 0.14 or 0.24),
 		}),
 		Parent=root,
 	})
@@ -5387,9 +5397,9 @@ function Lib:CreateKeyGate(opts)
 	New("UIGradient",{
 		Rotation=90,
 		Transparency=NumberSequence.new({
-			NumberSequenceKeypoint.new(0,0.15),
-			NumberSequenceKeypoint.new(0.32,0.58),
-			NumberSequenceKeypoint.new(0.62,1),
+			NumberSequenceKeypoint.new(0,0.12),
+			NumberSequenceKeypoint.new(0.36,0.62),
+			NumberSequenceKeypoint.new(0.68,1),
 			NumberSequenceKeypoint.new(1,1),
 		}),
 		Parent=accentWash,
@@ -5923,6 +5933,7 @@ function Lib:CreateKeyGate(opts)
 	})
 	local pasteIco=Lib.Icon("clipboard",13,"SubText",{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),ZIndex=607,Parent=pasteIcoSlot})
 	local pasteOkIco=Lib.Icon("clipboard-check",13,"Good",{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),Visible=false,ZIndex=607,Parent=pasteIcoSlot},"✓")
+	local pasteClrIco=Lib.Icon("x",13,"SubText",{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),Visible=false,ZIndex=607,Parent=pasteIcoSlot},"×")
 	local pasteTxt=New("TextLabel",{
 		Text="Paste",
 		Font=Lib.FontBold,
@@ -5934,20 +5945,38 @@ function Lib:CreateKeyGate(opts)
 		Theme={TextColor3="Text"},
 		Parent=pasteBtn,
 	})
+	local pasteConfirming=false
+	local function syncPasteMode()
+		if pasteConfirming then return end
+		local hasTxt=(keyBox.Text:gsub("%s+","")~="")
+		pasteIco.Visible=not hasTxt
+		pasteOkIco.Visible=false
+		pasteClrIco.Visible=hasTxt
+		pasteTxt.Text=hasTxt and "Clear" or "Paste"
+		pasteTxt.TextColor3=hasTxt and Lib.Theme.SubText or Lib.Theme.Text
+	end
 	pasteBtn.MouseEnter:Connect(function ()
+		local hasTxt=(keyBox.Text:gsub("%s+","")~="") and not pasteConfirming
 		Tween(pasteBtn,{BackgroundColor3=colBtnDarkH,BackgroundTransparency=0.04},0.12)
-		Tween(pasteStroke,{Transparency=0.72},0.12)
-		Tint(pasteIco,WHITE,0.12)
+		Tween(pasteStroke,{Color=hasTxt and colBad or WHITE,Transparency=hasTxt and 0.62 or 0.72},0.12)
+		if hasTxt then
+			Tint(pasteClrIco,colBad,0.12)
+			Tween(pasteTxt,{TextColor3=colBad:Lerp(WHITE,0.25)},0.12)
+		else
+			Tint(pasteIco,WHITE,0.12)
+		end
 	end)
 	pasteBtn.MouseLeave:Connect(function ()
 		Tween(pasteBtn,{BackgroundColor3=colBtnDark,BackgroundTransparency=0.14},0.14)
-		Tween(pasteStroke,{Transparency=0.86},0.14)
+		Tween(pasteStroke,{Color=WHITE,Transparency=0.86},0.14)
 		Tint(pasteIco,Lib.Theme.SubText,0.14)
+		Tint(pasteClrIco,Lib.Theme.SubText,0.14)
+		syncPasteMode()
 	end)
 	wirePressScale(pasteBtn,pasteScale,0.92,1.03)
 
 	-- =========================================================================
-	-- FULL-PILL ACTION BUTTONS: Get key ↗  |  Redeem (2-tone smooth gradient)
+	-- FULL-PILL ACTION BUTTONS: Get key (glass)  |  Redeem (sheen + spinner)
 	-- =========================================================================
 	local btnRow=New("Frame",{Position=UDim2.fromOffset(0,60),Size=UDim2.new(1,0,0,44),BackgroundTransparency=1,ZIndex=604,Parent=formWrap})
 
@@ -5956,7 +5985,7 @@ function Lib:CreateKeyGate(opts)
 		AutoButtonColor=false,
 		Size=UDim2.new(0.45,-6,1,0),
 		BackgroundColor3=colBtnDark,
-		BackgroundTransparency=0.06,
+		BackgroundTransparency=0.36,
 		ZIndex=604,
 		Parent=btnRow,
 	})
@@ -5965,7 +5994,7 @@ function Lib:CreateKeyGate(opts)
 	local gkStroke=New("UIStroke",{
 		Thickness=1,
 		Color=WHITE,
-		Transparency=0.72,
+		Transparency=0.68,
 		ApplyStrokeMode=Enum.ApplyStrokeMode.Border,
 		Parent=getKeyBtn,
 	})
@@ -6001,20 +6030,38 @@ function Lib:CreateKeyGate(opts)
 	})
 	local gkArrowSlot=New("Frame",{Size=UDim2.fromOffset(14,14),BackgroundTransparency=1,LayoutOrder=2,ZIndex=605,Parent=gkWrap})
 	local gkArrow=Lib.Icon("arrow-up-right",14,"Text",{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),ZIndex=605,Parent=gkArrowSlot},"↗")
+	local gkCheck=Lib.Icon("check",14,"Good",{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),Visible=false,ZIndex=605,Parent=gkArrowSlot},"✓")
+	local gkCopied=false
 	getKeyBtn.MouseEnter:Connect(function ()
-		Tween(getKeyBtn,{BackgroundColor3=colBtnDarkH,BackgroundTransparency=0.02},0.12)
-		Tween(gkStroke,{Transparency=0.45},0.12)
+		if gkCopied then return end
+		Tween(getKeyBtn,{BackgroundColor3=colBtnDarkH,BackgroundTransparency=0.18},0.12)
+		Tween(gkStroke,{Transparency=0.42},0.12)
 		Tween(gkArrow,{Position=UDim2.new(0.5,2,0.5,-2)},0.16,Enum.EasingStyle.Back,Enum.EasingDirection.Out)
 		Tint(gkArrow,accent:Lerp(WHITE,0.35),0.12)
 	end)
 	getKeyBtn.MouseLeave:Connect(function ()
-		Tween(getKeyBtn,{BackgroundColor3=colBtnDark,BackgroundTransparency=0.06},0.14)
-		Tween(gkStroke,{Transparency=0.72},0.14)
+		if gkCopied then return end
+		Tween(getKeyBtn,{BackgroundColor3=colBtnDark,BackgroundTransparency=0.36},0.14)
+		Tween(gkStroke,{Transparency=0.68},0.14)
 		Tween(gkArrow,{Position=UDim2.fromScale(0.5,0.5)},0.14,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
 		Tint(gkArrow,WHITE,0.14)
 	end)
 	if AttachRipple then pcall(AttachRipple,getKeyBtn) end
 	wirePressScale(getKeyBtn,gkScale,0.95,1.02)
+
+	-- Soft ambient shadow under Redeem when active
+	local rdShadow=New("Frame",{
+		Name="RedeemShadow",
+		AnchorPoint=Vector2.new(1,0),
+		Position=UDim2.new(1,0,0,4),
+		Size=UDim2.new(0.55,-6,1,0),
+		BackgroundColor3=accent,
+		BackgroundTransparency=1,
+		BorderSizePixel=0,
+		ZIndex=603,
+		Parent=btnRow,
+	})
+	Corner(rdShadow,22)
 
 	local redeemBtn=New("TextButton",{
 		Text="",
@@ -6024,6 +6071,7 @@ function Lib:CreateKeyGate(opts)
 		Size=UDim2.new(0.55,-6,1,0),
 		BackgroundColor3=WHITE,
 		BackgroundTransparency=0.04,
+		ClipsDescendants=true,
 		ZIndex=604,
 		Parent=btnRow,
 	})
@@ -6053,17 +6101,69 @@ function Lib:CreateKeyGate(opts)
 		}),
 		Parent=rdStroke,
 	})
+	-- Diagonal sheen glint sweeping across Redeem on ready/hover
+	local rdSheen=New("Frame",{
+		Size=UDim2.fromScale(1,1),
+		BackgroundColor3=WHITE,
+		BackgroundTransparency=0,
+		BorderSizePixel=0,
+		ZIndex=605,
+		Parent=redeemBtn,
+	})
+	Corner(rdSheen,22)
+	local rdSheenGrad=New("UIGradient",{
+		Rotation=22,
+		Offset=Vector2.new(-1.2,0),
+		Transparency=NumberSequence.new({
+			NumberSequenceKeypoint.new(0,1),
+			NumberSequenceKeypoint.new(0.38,1),
+			NumberSequenceKeypoint.new(0.50,0.48),
+			NumberSequenceKeypoint.new(0.62,1),
+			NumberSequenceKeypoint.new(1,1),
+		}),
+		Parent=rdSheen,
+	})
+	local function sweepRedeemSheen()
+		if closed or not rdSheenGrad.Parent then return end
+		rdSheenGrad.Offset=Vector2.new(-1.2,0)
+		TweenService:Create(rdSheenGrad,TweenInfo.new(0.62,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),{Offset=Vector2.new(1.2,0)}):Play()
+	end
+
+	local rdContent=New("Frame",{
+		AnchorPoint=Vector2.new(0.5,0.5),
+		Position=UDim2.fromScale(0.5,0.5),
+		Size=UDim2.new(0,0,1,0),
+		AutomaticSize=Enum.AutomaticSize.X,
+		BackgroundTransparency=1,
+		ZIndex=606,
+		Parent=redeemBtn,
+	})
+	List(rdContent,7,Enum.FillDirection.Horizontal,Enum.HorizontalAlignment.Center,Enum.VerticalAlignment.Center)
+	local rdSpinSlot=New("Frame",{Size=UDim2.fromOffset(14,14),BackgroundTransparency=1,Visible=false,LayoutOrder=1,ZIndex=606,Parent=rdContent})
+	local rdSpinner=Lib.Icon("loader-circle",14,"OnAccent",{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),ZIndex=606,Parent=rdSpinSlot},"↻")
 	local redeemLbl=New("TextLabel",{
 		Text="Redeem",
 		Font=Lib.FontBold,
 		TextSize=13,
-		Size=UDim2.fromScale(1,1),
+		AutomaticSize=Enum.AutomaticSize.X,
+		Size=UDim2.new(0,0,1,0),
 		TextXAlignment=CENTER,
 		TextColor3=WHITE,
 		TextTransparency=0.45,
+		LayoutOrder=2,
 		ZIndex=606,
-		Parent=redeemBtn,
+		Parent=rdContent,
 	})
+	local wasReady=false
+	redeemBtn.MouseEnter:Connect(function ()
+		if wasReady and not busy and not accepted then
+			sweepRedeemSheen()
+			Tween(rdShadow,{BackgroundTransparency=0.72},0.16)
+		end
+	end)
+	redeemBtn.MouseLeave:Connect(function ()
+		Tween(rdShadow,{BackgroundTransparency=wasReady and 0.84 or 1},0.18)
+	end)
 	if AttachRipple then pcall(AttachRipple,redeemBtn) end
 	wirePressScale(redeemBtn,rdScale,0.95,1.02)
 
@@ -6078,14 +6178,21 @@ function Lib:CreateKeyGate(opts)
 		if busy or accepted then return end
 		local hasText=(keyBox.Text:gsub("%s+","")~="")
 		if hasText then
-			setRedeemGrad(accent:Lerp(WHITE,0.72),accent:Lerp(Color3.fromRGB(24,108,104),0.12))
+			setRedeemGrad(accent:Lerp(WHITE,0.78),accent:Lerp(Color3.fromRGB(28,118,112),0.14))
 			Tween(redeemBtn,{BackgroundTransparency=0},0.16)
 			Tween(rdStroke,{Transparency=0.35},0.16)
+			Tween(rdShadow,{BackgroundColor3=accent,BackgroundTransparency=0.84},0.20)
 			Tween(redeemLbl,{TextColor3=Color3.fromRGB(10,16,18),TextTransparency=0},0.16)
+			if not wasReady then
+				wasReady=true
+				sweepRedeemSheen()
+			end
 		else
+			wasReady=false
 			setRedeemGrad(Color3.fromRGB(52,58,66),Color3.fromRGB(34,38,44))
-			Tween(redeemBtn,{BackgroundTransparency=0.14},0.16)
+			Tween(redeemBtn,{BackgroundTransparency=0.22},0.16)
 			Tween(rdStroke,{Transparency=0.72},0.16)
+			Tween(rdShadow,{BackgroundTransparency=1},0.18)
 			Tween(redeemLbl,{TextColor3=WHITE,TextTransparency=0.48},0.16)
 		end
 	end
@@ -6148,9 +6255,21 @@ function Lib:CreateKeyGate(opts)
 		Size=UDim2.new(0,0,1,0),
 		TextXAlignment=CENTER,
 		TextYAlignment=Enum.TextYAlignment.Center,
+		TextColor3=WHITE,
 		ZIndex=605,
-		Theme={TextColor3="SubText"},
 		Parent=discBtn,
+	})
+	local discGrad=New("UIGradient",{
+		Rotation=0,
+		Offset=Vector2.new(-1,0),
+		Color=ColorSequence.new({
+			ColorSequenceKeypoint.new(0,Lib.Theme.SubText),
+			ColorSequenceKeypoint.new(0.42,Lib.Theme.SubText),
+			ColorSequenceKeypoint.new(0.50,WHITE),
+			ColorSequenceKeypoint.new(0.58,Lib.Theme.SubText),
+			ColorSequenceKeypoint.new(1,Lib.Theme.SubText),
+		}),
+		Parent=discLbl,
 	})
 	local discLine=New("Frame",{
 		Name="HoverUnderline",
@@ -6165,11 +6284,22 @@ function Lib:CreateKeyGate(opts)
 	})
 	Corner(discLine,1)
 	discBtn.MouseEnter:Connect(function ()
-		Tween(discLbl,{TextColor3=WHITE},0.14)
+		discGrad.Color=ColorSequence.new({
+			ColorSequenceKeypoint.new(0,Lib.Theme.Text),
+			ColorSequenceKeypoint.new(0.40,Lib.Theme.Text),
+			ColorSequenceKeypoint.new(0.50,WHITE),
+			ColorSequenceKeypoint.new(0.60,Lib.Theme.Text),
+			ColorSequenceKeypoint.new(1,Lib.Theme.Text),
+		})
+		discGrad.Offset=Vector2.new(-1,0)
+		TweenService:Create(discGrad,TweenInfo.new(0.55,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),{Offset=Vector2.new(1,0)}):Play()
 		Tween(discLine,{Size=UDim2.new(1,0,0,1.5),BackgroundTransparency=0.05},0.22,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
 	end)
 	discBtn.MouseLeave:Connect(function ()
-		Tween(discLbl,{TextColor3=Lib.Theme.SubText},0.16)
+		discGrad.Color=ColorSequence.new({
+			ColorSequenceKeypoint.new(0,Lib.Theme.SubText),
+			ColorSequenceKeypoint.new(1,Lib.Theme.SubText),
+		})
 		Tween(discLine,{Size=UDim2.new(0,0,0,1.5),BackgroundTransparency=0.4},0.16,Enum.EasingStyle.Quad,Enum.EasingDirection.In)
 	end)
 	wirePressScale(discBtn,discScale,0.93,1.04)
@@ -6184,6 +6314,7 @@ function Lib:CreateKeyGate(opts)
 	keyBox:GetPropertyChangedSignal("Text"):Connect(function ()
 		updateTeeth(keyBox.Text,false)
 		syncRedeemReady()
+		syncPasteMode()
 		if keyState=="error" and not busy then
 			applyKeyVisualState("idle")
 		end
@@ -6192,17 +6323,22 @@ function Lib:CreateKeyGate(opts)
 	local function shakeError()
 		task.spawn(function ()
 			Tween(boxStroke,{Color=colBad,Transparency=0.12,Thickness=1.25},0.08)
+			setRedeemGrad(colBad:Lerp(WHITE,0.32),colBad)
+			Tween(rdShadow,{BackgroundColor3=colBad,BackgroundTransparency=0.80},0.10)
 			for _,ox in ipairs({-9,9,-7,7,-4,4,0})do
 				if closed or not keyArt.Parent then break end
 				Tween(keyArt,{Position=UDim2.new(0.5,ox,0,8)},0.042,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut)
 				Tween(boxWrap,{Position=UDim2.fromOffset(ox,0)},0.042,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut)
+				Tween(btnRow,{Position=UDim2.fromOffset(ox*0.6,60)},0.042,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut)
 				task.wait(0.042)
 			end
 			if keyArt.Parent then keyArt.Position=UDim2.new(0.5,0,0,8) end
 			if boxWrap.Parent then boxWrap.Position=UDim2.fromOffset(0,0) end
-			task.delay(0.65,function ()
+			if btnRow.Parent then btnRow.Position=UDim2.fromOffset(0,60) end
+			task.delay(0.75,function ()
 				if not closed and boxStroke.Parent and keyState=="error" then
 					Tween(boxStroke,{Color=WHITE,Transparency=0.80,Thickness=1},0.22)
+					syncRedeemReady()
 				end
 			end)
 		end)
@@ -6239,16 +6375,21 @@ function Lib:CreateKeyGate(opts)
 		redeemBtn.Active=not busy
 		if busy then
 			applyKeyVisualState("checking")
-			setRedeemGrad(accent:Lerp(WHITE,0.48),accent)
-			Tween(redeemBtn,{BackgroundTransparency=0.06},0.14)
+			setRedeemGrad(accent:Lerp(WHITE,0.52),accent)
+			Tween(redeemBtn,{BackgroundTransparency=0.04},0.14)
+			Tween(rdShadow,{BackgroundColor3=accent,BackgroundTransparency=0.78},0.16)
 			Tween(redeemLbl,{TextColor3=Color3.fromRGB(10,16,18),TextTransparency=0},0.14)
+			rdSpinSlot.Visible=true
+			Tint(rdSpinner,Color3.fromRGB(10,16,18),0.05)
+			redeemLbl.Text="Verifying"
 			local t0=os.clock()
 			dotConn=RunService.Heartbeat:Connect(function ()
-				if closed or not busy or not redeemLbl.Parent then stopDotAnim() return end
-				local n=math.floor((os.clock()-t0)*3)%4
-				redeemLbl.Text="Checking"..string.rep(".",n)
+				if closed or not busy or not rdSpinner.Parent then stopDotAnim() return end
+				rdSpinner.Rotation=((os.clock()-t0)*290)%360
 			end)
 		else
+			rdSpinSlot.Visible=false
+			rdSpinner.Rotation=0
 			redeemLbl.Text="Redeem"
 			syncRedeemReady()
 		end
@@ -6274,9 +6415,11 @@ function Lib:CreateKeyGate(opts)
 
 	local function fadeFormAndShowSuccess(msg)
 		accepted=true
+		rdSpinSlot.Visible=false
 		applyKeyVisualState("accepted")
 		redeemLbl.Text="Key accepted"
 		setRedeemGrad(colGood:Lerp(WHITE,0.45),colGood)
+		Tween(rdShadow,{BackgroundColor3=colGood,BackgroundTransparency=0.72},0.16)
 		Tween(redeemBtn,{BackgroundTransparency=0},0.15)
 		Tween(redeemLbl,{TextColor3=Color3.fromRGB(8,18,14),TextTransparency=0},0.15)
 		task.delay(0.28,function ()
@@ -6347,21 +6490,33 @@ function Lib:CreateKeyGate(opts)
 		if enterPressed then doVerify() end
 	end)
 	pasteBtn.Activated:Connect(function ()
+		local hasTxt=(keyBox.Text:gsub("%s+","")~="")
+		if hasTxt and not pasteConfirming then
+			keyBox.Text=""
+			pasteScale.Scale=0.92
+			Tween(pasteScale,{Scale=1},0.16,Enum.EasingStyle.Back,Enum.EasingDirection.Out)
+			syncPasteMode()
+			return
+		end
 		local okC,clip=pcall(function ()if getclipboard then return getclipboard()end end)
 		if okC and type(clip)=="string" and clip~="" then
+			pasteConfirming=true
 			keyBox.Text=clip:gsub("%s+","")
 			pasteTxt.Text="Done"
+			pasteTxt.TextColor3=colGood
 			pasteIco.Visible=false
+			pasteClrIco.Visible=false
 			pasteOkIco.Visible=true
 			Tint(pasteOkIco,colGood,0.06)
-			Tween(pasteStroke,{Color=colGood,Transparency=0.55},0.14)
+			Tween(pasteStroke,{Color=colGood,Transparency=0.50},0.14)
+			pasteScale.Scale=1.06
+			Tween(pasteScale,{Scale=1},0.22,Enum.EasingStyle.Back,Enum.EasingDirection.Out)
 			showToast("Pasted from clipboard","success")
 			task.delay(1.15,function ()
+				pasteConfirming=false
 				if pasteTxt and pasteTxt.Parent then
-					pasteTxt.Text="Paste"
-					pasteOkIco.Visible=false
-					pasteIco.Visible=true
 					Tween(pasteStroke,{Color=WHITE,Transparency=0.86},0.18)
+					syncPasteMode()
 				end
 			end)
 		else
@@ -6372,6 +6527,27 @@ function Lib:CreateKeyGate(opts)
 	getKeyBtn.Activated:Connect(function ()
 		if type(opts.OnGetFreeKey)=="function" then
 			pcall(opts.OnGetFreeKey,api)
+			if not closed and gkLbl.Parent then
+				gkCopied=true
+				gkArrow.Visible=false
+				gkCheck.Visible=true
+				gkLbl.Text="Copied"
+				Tween(gkLbl,{TextColor3=colGood:Lerp(WHITE,0.22)},0.12)
+				Tween(gkStroke,{Color=colGood,Transparency=0.45},0.14)
+				Tween(getKeyBtn,{BackgroundTransparency=0.22},0.14)
+				task.delay(1.35,function ()
+					gkCopied=false
+					if closed or not gkLbl.Parent then return end
+					gkCheck.Visible=false
+					gkArrow.Visible=true
+					gkArrow.Position=UDim2.fromScale(0.5,0.5)
+					Tint(gkArrow,WHITE,0.14)
+					gkLbl.Text="Get key"
+					Tween(gkLbl,{TextColor3=WHITE},0.14)
+					Tween(gkStroke,{Color=WHITE,Transparency=0.68},0.16)
+					Tween(getKeyBtn,{BackgroundColor3=colBtnDark,BackgroundTransparency=0.36},0.16)
+				end)
+			end
 		else
 			showToast("Free key URL not configured","warn")
 		end
@@ -6392,11 +6568,12 @@ function Lib:CreateKeyGate(opts)
 		if type(opts.OnClose)=="function" then pcall(opts.OnClose) end
 	end)
 
-	-- Staggered entrance (Lighting.BlurEffect + UIGradient scrim + teeth cascade + sheen)
+	-- Staggered entrance (stronger Lighting.BlurEffect + airy UIGradient scrim + teeth cascade)
 	syncRedeemReady()
-	TweenService:Create(blurFx,TweenInfo.new(0.42,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),{Size=20}):Play()
-	Tween(root,{BackgroundTransparency=0.06},0.34,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
-	Tween(accentWash,{BackgroundTransparency=0.89},0.48,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
+	syncPasteMode()
+	TweenService:Create(blurFx,TweenInfo.new(0.45,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),{Size=34}):Play()
+	Tween(root,{BackgroundTransparency=0},0.34,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
+	Tween(accentWash,{BackgroundTransparency=0.84},0.48,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
 	Tween(stage,{Position=UDim2.new(0.5,0,0.5,0)},0.40,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
 	Tween(keyScale,{Scale=1},0.44,Enum.EasingStyle.Back,Enum.EasingDirection.Out)
 	task.delay(0.08,function ()
