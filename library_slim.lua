@@ -2497,8 +2497,10 @@ end function Elements:AddToggle(idx,info)
 		local fill=New("Frame",{Size=UDim2.fromScale(1,1),BackgroundTransparency=obj.Value and 0 or 1,Theme={BackgroundColor3="Accent"},Parent=track})Corner(fill,th/2)
 		local knob=New("Frame",{AnchorPoint=Vector2.new(0,0.5),Position=UDim2.new(0,KX(obj.Value),0.5,0),Size=UDim2.fromOffset(kn,kn),ZIndex=2,
 		BackgroundColor3=obj.Value and Lib.KnobOn()or Lib.Theme.Dim,Parent=track})
-		Corner(knob,kn/2)local hit=New("TextButton",{Name="SwitchHit",Text="",Size=UDim2.new(0,tw+8,1,0),AnchorPoint=Vector2.new(1,0),Position=UDim2.new(1,4,0,0),ZIndex=2,Parent=row})
-		local lhit=New("TextButton",{Name="LabelHit",Text="",Size=UDim2.new(0,0,1,0),ZIndex=2,Parent=row})FitLabelHit(row,label,lhit,obj,tw+10)Lib:_AttachPinMenu(lhit,obj)
+		Corner(knob,kn/2)local lockIco=info.Locked and Lib.Icon("lock",12,"Warn",{AnchorPoint=Vector2.new(1,0.5),Position=UDim2.new(1,-(tw+6),0.5,0),ZIndex=2,Parent=row},"L")or nil
+		if info.Locked then label.Size=UDim2.new(1,-(tw+24),1,0) obj.AddonOffset=tw+24 end
+		local hit=New("TextButton",{Name="SwitchHit",Text="",Size=UDim2.new(0,tw+8,1,0),AnchorPoint=Vector2.new(1,0),Position=UDim2.new(1,4,0,0),ZIndex=2,Parent=row})
+		local lhit=New("TextButton",{Name="LabelHit",Text="",Size=UDim2.new(0,0,1,0),ZIndex=2,Parent=row})FitLabelHit(row,label,lhit,obj,obj.AddonOffset)Lib:_AttachPinMenu(lhit,obj)
 		Lib:_AttachPinMenu(hit,obj)obj.Label=label
 		local flipTok=0
 		local function Render()
@@ -2516,11 +2518,13 @@ end function Elements:AddToggle(idx,info)
 				end
 				if not info.Risky then Tween(label,{TextColor3=obj.Value and Lib.Theme.Text or Lib.Theme.SubText},0.12)end
 		end function obj:SetValue(v,silent)
+				if info.Locked then v=false end
 				v=v and true or false if self.Value==v then return end self.Value=v Render()if silent then if idx then Lib.Flags[idx]=v end else self:_Fire()end
-		end function obj:SetText(t)label.Text=t end function obj:SetDisabled(s)info.Disabled=s label.TextTransparency=s and 0.55 or 0 track.BackgroundTransparency=s and 0.5 or 0 end
-		function obj:Toggle()self:SetValue(not self.Value)end function obj:AddColorPicker(i,inf)return Lib:_CreateColorPicker(self,i,inf)end
-		function obj:AddKeyPicker(i,inf)return Lib:_CreateKeyPicker(self,i,inf)end local function Flip()if Lib._PinHold or info.Disabled then return end obj:SetValue(not obj.Value)end
-		hit.Activated:Connect(Flip)lhit.Activated:Connect(Flip)obj:SetDisabled(info.Disabled)Lib:AddTooltip(row,info.Tooltip)return obj
+		end function obj:SetText(t)label.Text=t end function obj:SetDisabled(s)info.Disabled=s label.TextTransparency=s and 0.55 or (info.Locked and 0.35 or 0) track.BackgroundTransparency=s and 0.5 or (info.Locked and 0.45 or 0)end
+		function obj:Toggle()if info.Locked then Safe(info.OnLocked or function ()Lib:ShowPremiumDialog(info.Text)end)return end self:SetValue(not self.Value)end function obj:AddColorPicker(i,inf)return Lib:_CreateColorPicker(self,i,inf)end
+		function obj:AddKeyPicker(i,inf)return Lib:_CreateKeyPicker(self,i,inf)end local function Flip()if Lib._PinHold or info.Disabled then return end if info.Locked then Safe(info.OnLocked or function ()Lib:ShowPremiumDialog(info.Text)end)return end obj:SetValue(not obj.Value)end
+		if info.Locked then obj.Value=false if idx then Lib.Flags[idx]=false end if lockIco then Lib:AddTooltip(lockIco,"Premium feature — click to upgrade")end end
+		hit.Activated:Connect(Flip)lhit.Activated:Connect(Flip)obj:SetDisabled(info.Disabled)Lib:AddTooltip(row,info.Locked and ("Premium · "..tostring(info.Tooltip or info.Text))or info.Tooltip)return obj
 end function Elements:AddCheckbox(idx,info)
 		info=Merge({Text=idx or "Checkbox",Default=false,Disabled=false},info)local row=self:_Row(H(24))local obj=NewObject("Toggle",idx,info,row,self,info.Text)
 		obj.Value=info.Default and true or false obj._def=obj.Value if idx then Lib.Flags[idx]=obj.Value end local bs=Lib.Touch and 20 or 16 obj.AddonOffset,obj.LabelLeft=0,bs+10
@@ -2551,14 +2555,17 @@ end function Elements:AddButton(textOrInfo,func)
 		local flash=New("Frame",{Size=UDim2.new(1,padL+padR,1,padT+padB),Position=UDim2.fromOffset(-padL,-padT),BackgroundTransparency=1,Theme={BackgroundColor3="Accent"},Parent=button})
 		Corner(flash,5)if info.Icon then
 				Lib.Icon(info.Icon,14,"SubText",{AnchorPoint=Vector2.new(0,0.5),Position=UDim2.new(0,-20,0.5,0),Parent=button})
+		end if info.Locked then
+				button.TextTransparency=0.32
+				Lib.Icon("lock",12,"Warn",{AnchorPoint=Vector2.new(1,0.5),Position=UDim2.new(1,padR-8,0.5,0),ZIndex=3,Parent=button},"L")
 		end button.MouseEnter:Connect(function ()if info.Disabled then return end Tween(button,{BackgroundColor3=Lib.Theme.FieldHover,TextColor3=Lib.Theme.Text},0.08)end)
 		button.MouseLeave:Connect(function ()Tween(button,{BackgroundColor3=Lib.Theme.Field,TextColor3=Lib.Theme.SubText},0.12)end)AttachRipple(button,"Accent")local armed=false
-		button.Activated:Connect(function ()if info.Disabled then return end if info.DoubleClick then if not armed then armed=true button.Text="Tap again to confirm"stroke.Color,
+		button.Activated:Connect(function ()if info.Disabled then return end if info.Locked then Safe(info.OnLocked or function ()Lib:ShowPremiumDialog(info.Text)end)return end if info.DoubleClick then if not armed then armed=true button.Text="Tap again to confirm"stroke.Color,
 		stroke.Transparency=Lib.Theme.Warn,0 task.delay(2,function ()if armed then armed=false button.Text=info.Text stroke.Color,stroke.Transparency=Lib.Theme.Stroke,
 		0.3 end end)return end armed=false button.Text=info.Text stroke.Color,stroke.Transparency=Lib.Theme.Stroke,0.3 end flash.BackgroundTransparency=0.86 Tween(flash,
 		{BackgroundTransparency=1},0.3)Safe(info.Func)obj.Changed:Fire()end)
-		function obj:SetText(t)info.Text=t button.Text=t end function obj:SetDisabled(s)info.Disabled=s button.TextTransparency=s and 0.6 or 0 end function obj:Click()Safe(info.Func)end
-		Lib:AddTooltip(row,info.Tooltip)return obj
+		function obj:SetText(t)info.Text=t button.Text=t end function obj:SetDisabled(s)info.Disabled=s button.TextTransparency=s and 0.6 or (info.Locked and 0.32 or 0)end function obj:Click()if info.Locked then Safe(info.OnLocked or function ()Lib:ShowPremiumDialog(info.Text)end)return end Safe(info.Func)end
+		Lib:AddTooltip(row,info.Locked and ("Premium · "..tostring(info.Tooltip or info.Text))or info.Tooltip)return obj
 end function Elements:AddButtonRow(buttons)
 		local n=math.max(#buttons,1)local row=self:_Row(H(28))List(row,6,Enum.FillDirection.Horizontal)local out={}for i,bi in ipairs(buttons)do
 				local b=New("TextButton",{Text=bi.Text or "Button",TextSize=12,Size=UDim2.new(1/n,-(6*(n-1))/n,1,0),LayoutOrder=i,BackgroundTransparency=0,
@@ -2704,8 +2711,9 @@ end function Elements:AddDropdown(idx,info)
 				New("TextLabel",{Text=info.Text,TextSize=13,Size=UDim2.new(1,0,0,16),TextXAlignment=LEFT,Theme={TextColor3="SubText"},Parent=row})y=20
 		end local field=New("TextButton",{Name="Field",Text="",Size=UDim2.new(1,0,0,fh),Position=UDim2.fromOffset(0,y),BackgroundTransparency=0,Theme={BackgroundColor3="Field"},Parent=row})
 		Corner(field,5)Lib:_Glass(field,0.7)local fieldStroke=Stroke(field,"Stroke",1,0.3)
-		local valueLabel=New("TextLabel",{Text="",TextSize=13,Size=UDim2.new(1,-34,1,0),Position=UDim2.fromOffset(10,0),TextXAlignment=LEFT,TextTruncate=Enum.TextTruncate.AtEnd,Parent=field})
-		local chevron=Lib.Icon("chevron-down",14,"Dim",{AnchorPoint=Vector2.new(1,0.5),Position=UDim2.new(1,-8,0.5,0),Parent=field},"v")local function DisplayText()
+		local valueLabel=New("TextLabel",{Text="",TextSize=13,Size=UDim2.new(1,info.Locked and -52 or -34,1,0),Position=UDim2.fromOffset(10,0),TextXAlignment=LEFT,TextTruncate=Enum.TextTruncate.AtEnd,Parent=field})
+		local chevron=Lib.Icon("chevron-down",14,"Dim",{AnchorPoint=Vector2.new(1,0.5),Position=UDim2.new(1,-8,0.5,0),Parent=field},"v")
+		if info.Locked then valueLabel.TextTransparency=0.35 Lib.Icon("lock",12,"Warn",{AnchorPoint=Vector2.new(1,0.5),Position=UDim2.new(1,-26,0.5,0),ZIndex=2,Parent=field},"L")endlocal function DisplayText()
 				if info.Multi then
 						local picked={}for _,v in ipairs(obj.Values)do if obj.Value[v]then table.insert(picked,v)end end if #picked==0 then return info.Placeholder,true end
 						if #picked<=2 then return table.concat(picked,", "),false end return #picked.." selected",false
@@ -2757,10 +2765,11 @@ end function Elements:AddDropdown(idx,info)
 						end
 				end
 		end function obj:Open()
-				if info.Disabled or panel.Open then return end BuildButtons()if search then search.Text=""end panel:Set(true,PanelH())Style(true)
+				if info.Disabled or panel.Open then return end if info.Locked then Safe(info.OnLocked or function ()Lib:ShowPremiumDialog(info.Text)end)return end BuildButtons()if search then search.Text=""end panel:Set(true,PanelH())Style(true)
 		end function obj:Close()
 				if not panel.Open then return end panel:Set(false)Style(false)
 		end function obj:SetValue(v,silent)
+				if info.Locked then return end
 				if info.Multi then
 						local t={}if type(v)=="table"then
 								for k,val in pairs(v)do if type(k)=="number"then t[val]=true elseif val then t[k]=true end end
@@ -3283,6 +3292,23 @@ end function Lib:Prompt(cfg,cb)
 		Theme={BackgroundColor3="Field"},Parent=card})Corner(f,5)Stroke(f,"Stroke",1,0.3)return New("TextBox",{Text=cfg.Default,PlaceholderText=cfg.Placeholder,
 		PlaceholderColor3=Lib.Theme.Dim,TextSize=13,Size=UDim2.new(1,-20,1,0),Position=UDim2.fromOffset(10,0),TextXAlignment=LEFT,ZIndex=103,Parent=f})end,
 		Buttons={{Text=cfg.Cancel},{Text=cfg.Confirm,Primary=true,Callback=function (t)Safe(cb,t or "")end}}})
+end function Lib:ShowPremiumDialog(featureName,discordUrl)
+		local invite=tostring(discordUrl or "https://discord.gg/zXsAMNdFsB")
+		local name=tostring(featureName or "This feature")
+		return self:Dialog({
+			Title="Zenth Premium Required",
+			Text=name.." is a Premium feature.\nUpgrade on Discord to remove ads and unlock full AFK queues & automation.",
+			Buttons={
+				{Text="Close"},
+				{Text="Copy Discord",Primary=true,Callback=function ()
+					local ok=false
+					if type(setclipboard)=="function" then ok=pcall(setclipboard,invite) elseif type(toclipboard)=="function" then ok=pcall(toclipboard,invite) end
+					if self.Notify then
+						self:Notify({Title=ok and "Discord Copied" or "Discord Invite",Text=ok and "Invite copied! Join to get a Premium key." or invite,Type=ok and "success" or "info",Duration=4})
+					end
+				end},
+			},
+		})
 -- SECTION 5 - ESP PREVIEW
 end local ESP={}ESP.__index=ESP
 local R15={{"Head","UpperTorso"},{"UpperTorso","LowerTorso"},{"UpperTorso","LeftUpperArm"},{"LeftUpperArm","LeftLowerArm"},{"LeftLowerArm","LeftHand"},{"UpperTorso","RightUpperArm"},
