@@ -5348,6 +5348,29 @@ function Lib:CreateKeyGate(opts)
 		return cB:Lerp(cC,(t-0.5)*2)
 	end
 
+	-- Temporarily hide noisy game ScreenGuis in PlayerGui so HUD text does not clutter
+	-- behind the Key Gate (BlurEffect only blurs the 3D world, never 2D ScreenGuis).
+	local hiddenGuis={}
+	pcall(function ()
+		local pg=LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
+		if pg then
+			for _,g in ipairs(pg:GetChildren())do
+				if g:IsA("ScreenGui") and g.Enabled and g~=self.Gui and g~=self.Overlay then
+					g.Enabled=false
+					table.insert(hiddenGuis,g)
+				end
+			end
+		end
+	end)
+	self._KeyHiddenGuis=hiddenGuis
+	local function restoreHiddenGuis()
+		for _,g in ipairs(hiddenGuis)do
+			if g and g.Parent then pcall(function ()g.Enabled=true end) end
+		end
+		table.clear(hiddenGuis)
+		if self._KeyHiddenGuis==hiddenGuis then self._KeyHiddenGuis=nil end
+	end
+
 	-- Detect low Roblox graphics (Quality 1-2 disables/weakens GPU BlurEffect)
 	local lowGfx=false
 	pcall(function ()
@@ -5358,8 +5381,8 @@ function Lib:CreateKeyGate(opts)
 	end)
 
 	-- Full-screen frosted backdrop using UIGradient + Transparency + Lighting.BlurEffect
-	-- Lighter scrim lets real BlurEffect bokeh shine through on Medium/High graphics;
-	-- slightly deeper scrim keeps legibility when Roblox disables blur on Quality 1-2.
+	-- High graphics: translucent top lets creamy BlurEffect bokeh shine through.
+	-- Quality 1-2 (no GPU blur in Roblox): richer velvety studio gradient hides blocky artifacts.
 	local root=Sink(New("Frame",{
 		Name="ZenthKeyGate",
 		Size=UDim2.fromScale(1,1),
@@ -5372,14 +5395,14 @@ function Lib:CreateKeyGate(opts)
 	local bgGrad=New("UIGradient",{
 		Rotation=90,
 		Color=ColorSequence.new({
-			ColorSequenceKeypoint.new(0,colBgTop),
-			ColorSequenceKeypoint.new(0.48,colBgMid),
-			ColorSequenceKeypoint.new(1,colBgBot),
+			ColorSequenceKeypoint.new(0,Color3.fromRGB(32,37,46)),
+			ColorSequenceKeypoint.new(0.46,Color3.fromRGB(16,19,25)),
+			ColorSequenceKeypoint.new(1,Color3.fromRGB(8,10,13)),
 		}),
 		Transparency=NumberSequence.new({
-			NumberSequenceKeypoint.new(0,lowGfx and 0.36 or 0.56),
-			NumberSequenceKeypoint.new(0.48,lowGfx and 0.26 or 0.42),
-			NumberSequenceKeypoint.new(1,lowGfx and 0.14 or 0.24),
+			NumberSequenceKeypoint.new(0,lowGfx and 0.14 or 0.34),
+			NumberSequenceKeypoint.new(0.48,lowGfx and 0.06 or 0.22),
+			NumberSequenceKeypoint.new(1,lowGfx and 0.02 or 0.10),
 		}),
 		Parent=root,
 	})
@@ -6399,6 +6422,7 @@ function Lib:CreateKeyGate(opts)
 		closed=true
 		sheenAlive=false
 		stopDotAnim()
+		restoreHiddenGuis()
 		if vpConn then pcall(function ()vpConn:Disconnect()end) vpConn=nil end
 		if blurFx and blurFx.Parent then
 			TweenService:Create(blurFx,TweenInfo.new(0.24,Enum.EasingStyle.Quad,Enum.EasingDirection.In),{Size=0}):Play()
@@ -6571,7 +6595,7 @@ function Lib:CreateKeyGate(opts)
 	-- Staggered entrance (stronger Lighting.BlurEffect + airy UIGradient scrim + teeth cascade)
 	syncRedeemReady()
 	syncPasteMode()
-	TweenService:Create(blurFx,TweenInfo.new(0.45,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),{Size=34}):Play()
+	TweenService:Create(blurFx,TweenInfo.new(0.45,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),{Size=38}):Play()
 	Tween(root,{BackgroundTransparency=0},0.34,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
 	Tween(accentWash,{BackgroundTransparency=0.84},0.48,Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
 	Tween(stage,{Position=UDim2.new(0.5,0,0.5,0)},0.40,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
@@ -6614,7 +6638,7 @@ STAGE.Lib_Unload_1=function (self)
 			_ActiveSmoothDrags[t]=nil
 		end
 		for _,m in ipairs(self._Modals)do if m and m.Destroy then pcall(m.Destroy,m)end end self._Modals={}
-		if self._KeyBlur then pcall(function ()self._KeyBlur:Destroy()end)self._KeyBlur=nil end if self.Preview then self.Preview.Alive=false end for _,c in ipairs(self.Connections)do pcall(function ()c:Disconnect()end)end self.Connections={}self.Rainbows={}
+		if self._KeyHiddenGuis then for _,g in ipairs(self._KeyHiddenGuis)do if g and g.Parent then pcall(function ()g.Enabled=true end)end end self._KeyHiddenGuis=nil end if self._KeyBlur then pcall(function ()self._KeyBlur:Destroy()end)self._KeyBlur=nil end if self.Preview then self.Preview.Alive=false end for _,c in ipairs(self.Connections)do pcall(function ()c:Disconnect()end)end self.Connections={}self.Rainbows={}
 		pcall(function ()self.Gui:Destroy()end)pcall(function ()self.Overlay:Destroy()end)pcall(function ()if self.ProbeGui then self.ProbeGui:Destroy()end end)
 		if getgenv and getgenv().__AetherUI==self then getgenv().__AetherUI=nil end
 end
