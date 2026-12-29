@@ -3910,12 +3910,16 @@ function Lib:CreateModal(cfg)
 			end)
 			table.insert(optButtons,{btn=b,opt=opt,isSel=isSel})
 		end
+		local sc=root:FindFirstChildOfClass("UIScale")
+		local scVal=(sc and sc.Scale>0)and sc.Scale or 1
 		local bAbs=body.AbsolutePosition local aAbs=anchorBtn.AbsolutePosition
-		pw=Clamp(pw,math.min(aSz.X,body.AbsoluteSize.X-8),math.max(40,body.AbsoluteSize.X-8))
+		local bSz=body.AbsoluteSize/scVal
+		local aSzU=aSz/scVal
+		pw=Clamp(pw,math.min(aSzU.X,bSz.X-8),math.max(40,bSz.X-8))
 		local targetH=math.min(#options*(rowH+2)+8,184)
-		local px=Clamp(aAbs.X-bAbs.X,4,math.max(4,body.AbsoluteSize.X-pw-4))
-		local py=(aAbs.Y-bAbs.Y)+aSz.Y+3
-		if py+targetH>body.AbsoluteSize.Y-4 then py=math.max(4,(aAbs.Y-bAbs.Y)-targetH-3)end
+		local px=Clamp((aAbs.X-bAbs.X)/scVal,4,math.max(4,bSz.X-pw-4))
+		local py=((aAbs.Y-bAbs.Y)/scVal)+aSzU.Y+3
+		if py+targetH>bSz.Y-4 then py=math.max(4,((aAbs.Y-bAbs.Y)/scVal)-targetH-3)end
 		pickerFrame.Position=UDim2.fromOffset(px,py)
 		pickerFrame.Size=UDim2.fromOffset(pw,0)
 		pickerShade.Visible=true
