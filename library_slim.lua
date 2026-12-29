@@ -5350,25 +5350,42 @@ function Lib:CreateKeyGate(opts)
 
 	-- Temporarily hide noisy game ScreenGuis in PlayerGui so HUD text does not clutter
 	-- behind the Key Gate (BlurEffect only blurs the 3D world, never 2D ScreenGuis).
+	-- Watch Enabled so self-updating HUDs like TargetHud cannot pop back up while open.
 	local hiddenGuis={}
+	local hiddenConns={}
+	local restoringGuis=false
+	local function suppressGui(g)
+		if not g:IsA("ScreenGui") or g==self.Gui or g==self.Overlay then return end
+		if not g.Enabled then return end
+		g.Enabled=false
+		table.insert(hiddenGuis,g)
+		local c=g:GetPropertyChangedSignal("Enabled"):Connect(function ()
+			if not closed and not restoringGuis and g.Enabled then
+				g.Enabled=false
+			end
+		end)
+		table.insert(hiddenConns,c)
+	end
 	pcall(function ()
 		local pg=LocalPlayer and LocalPlayer:FindFirstChild("PlayerGui")
 		if pg then
-			for _,g in ipairs(pg:GetChildren())do
-				if g:IsA("ScreenGui") and g.Enabled and g~=self.Gui and g~=self.Overlay then
-					g.Enabled=false
-					table.insert(hiddenGuis,g)
-				end
-			end
+			for _,g in ipairs(pg:GetChildren())do suppressGui(g) end
 		end
 	end)
 	self._KeyHiddenGuis=hiddenGuis
+	self._KeyHiddenConns=hiddenConns
 	local function restoreHiddenGuis()
+		restoringGuis=true
+		for _,c in ipairs(hiddenConns)do
+			pcall(function ()c:Disconnect()end)
+		end
+		table.clear(hiddenConns)
 		for _,g in ipairs(hiddenGuis)do
 			if g and g.Parent then pcall(function ()g.Enabled=true end) end
 		end
 		table.clear(hiddenGuis)
 		if self._KeyHiddenGuis==hiddenGuis then self._KeyHiddenGuis=nil end
+		if self._KeyHiddenConns==hiddenConns then self._KeyHiddenConns=nil end
 	end
 
 	-- Detect low Roblox graphics (Quality 1-2 disables/weakens GPU BlurEffect)
@@ -6638,7 +6655,7 @@ STAGE.Lib_Unload_1=function (self)
 			_ActiveSmoothDrags[t]=nil
 		end
 		for _,m in ipairs(self._Modals)do if m and m.Destroy then pcall(m.Destroy,m)end end self._Modals={}
-		if self._KeyHiddenGuis then for _,g in ipairs(self._KeyHiddenGuis)do if g and g.Parent then pcall(function ()g.Enabled=true end)end end self._KeyHiddenGuis=nil end if self._KeyBlur then pcall(function ()self._KeyBlur:Destroy()end)self._KeyBlur=nil end if self.Preview then self.Preview.Alive=false end for _,c in ipairs(self.Connections)do pcall(function ()c:Disconnect()end)end self.Connections={}self.Rainbows={}
+		if self._KeyHiddenConns then for _,c in ipairs(self._KeyHiddenConns)do pcall(function ()c:Disconnect()end)end self._KeyHiddenConns=nil end if self._KeyHiddenGuis then for _,g in ipairs(self._KeyHiddenGuis)do if g and g.Parent then pcall(function ()g.Enabled=true end)end end self._KeyHiddenGuis=nil end if self._KeyBlur then pcall(function ()self._KeyBlur:Destroy()end)self._KeyBlur=nil end if self.Preview then self.Preview.Alive=false end for _,c in ipairs(self.Connections)do pcall(function ()c:Disconnect()end)end self.Connections={}self.Rainbows={}
 		pcall(function ()self.Gui:Destroy()end)pcall(function ()self.Overlay:Destroy()end)pcall(function ()if self.ProbeGui then self.ProbeGui:Destroy()end end)
 		if getgenv and getgenv().__AetherUI==self then getgenv().__AetherUI=nil end
 end
