@@ -1935,7 +1935,8 @@ end function Tab:Show()self.Window:SelectTab(self)end  function Window:Goto(gb,r
 		{CanvasPosition=Vector2.new(0,math.max(0,y))},0.25)local hl=New("Frame",{Size=UDim2.new(1,10,1,6),Position=UDim2.fromOffset(-5,-3),BackgroundTransparency=0.7,
 		ZIndex=0,Theme={BackgroundColor3="Accent"},Parent=row})Corner(hl,4)Tween(hl,{BackgroundTransparency=1},1.4)task.delay(1.5,function ()hl:Destroy()end)end)
 end function Lib:SetPillSize(sz)
-		local s=Clamp(math.floor((tonumber(sz)or 38)+0.5),28,64)
+		local defSz=self.Touch and 50 or 46
+		local s=Clamp(math.floor((tonumber(sz)or defSz)+0.5),28,64)
 		self.PillSize=s
 		local pill=self.FloatingPill
 		if not pill or not pill.Parent then return end
@@ -1967,17 +1968,21 @@ function Lib:CreateFloatingPill()
 		local gSz=self.Gui.AbsoluteSize
 		if gSz.X<=0 then gSz=GetViewport()end
 		local win=self.MainWindow
-		local pillSz=Clamp(math.floor((tonumber(self.PillSize)or 38)+0.5),28,64)
+		local defSz=self.Touch and 50 or 46
+		local pillSz=Clamp(math.floor((tonumber(self.PillSize)or defSz)+0.5),28,64)
 		self.PillSize=pillSz
-		local topY=15
-		local startX=math.min(math.max(196,math.floor(gSz.X*0.145)),math.max(10,gSz.X-pillSz-12))
+		local gAbs=self.Gui.AbsolutePosition
+		local insetTop=math.max(0,-gAbs.Y)
+		local startX=14
+		local minTop=insetTop+72
+		local topY=Clamp(math.floor(gSz.Y*0.28),minTop,math.max(minTop,gSz.Y-pillSz-24))
 		local savedLayout=self:_GetUiLayout()
 		if savedLayout and savedLayout.pill and tonumber(savedLayout.pill.x) and tonumber(savedLayout.pill.y) then
 			startX=Clamp(tonumber(savedLayout.pill.x),10,math.max(10,gSz.X-pillSz-10))
-			topY=Clamp(tonumber(savedLayout.pill.y),12,math.max(12,gSz.Y-pillSz-12))
+			topY=Clamp(tonumber(savedLayout.pill.y),insetTop+10,math.max(insetTop+10,gSz.Y-pillSz-12))
 		end
 		local pill=New("TextButton",{Name="FloatingPill",Text="",AutoButtonColor=false,Size=UDim2.fromOffset(pillSz,pillSz),Position=UDim2.fromOffset(startX,topY),BackgroundTransparency=0,ZIndex=30,Visible=self.ShowPill~=false,Theme={BackgroundColor3="Surface"},Parent=self.Gui})
-		Corner(pill,math.floor(pillSz/2))local pst=Stroke(pill,"Stroke",1,0.52)self:_Glass(pill,0.92)AddShadow(pill,math.floor(pillSz/2),36,0.25,4)
+		Corner(pill,math.floor(pillSz/2))local pst=Stroke(pill,"Accent",1.2,0.38)self:_Glass(pill,0.92)AddShadow(pill,math.floor(pillSz/2),36,0.22,4)
 		local pScale=New("UIScale",{Scale=1,Parent=pill})
 		local pIco=win and win.Cfg.Icon or "sparkles"
 		local pCustom=(type(pIco)=="string"and(pIco:find("rbxasset")~=nil or pIco:find("^http")~=nil))or (win and win.Cfg.LogoTint==false)
@@ -2022,11 +2027,11 @@ function Lib:CreateFloatingPill()
 		end
 		self._pillSnapToEdge=SnapToEdge
 		pill.MouseEnter:Connect(function ()
-			Tween(pst,{Color=Lib.Theme.Accent,Transparency=0.22},0.12)
+			Tween(pst,{Color=Lib.Theme.Accent,Transparency=0.08},0.12)
 			Tween(pScale,{Scale=1.08},0.16,Enum.EasingStyle.Back,Enum.EasingDirection.Out)
 		end)
 		pill.MouseLeave:Connect(function ()
-			Tween(pst,{Color=Lib.Theme.Stroke,Transparency=0.52},0.14)
+			Tween(pst,{Color=Lib.Theme.Accent,Transparency=0.38},0.14)
 			Tween(pScale,{Scale=1},0.16,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
 		end)
 		self:MakeDraggable(pill,pill,{OnTap=function ()Lib:ToggleVisible()end,OnEnd=SnapToEdge})
