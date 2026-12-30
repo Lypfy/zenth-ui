@@ -1962,6 +1962,24 @@ end function Lib:SetPillSize(sz)
 				pill.Position=UDim2.fromOffset(Clamp(p.X.Offset,10,math.max(10,gSz.X-s-10)),Clamp(p.Y.Offset,12,math.max(12,gSz.Y-s-12)))
 			end
 		end
+end function Lib:ResetPillPosition()
+		local l=self:_GetUiLayout()
+		l.pill=nil
+		self:_SaveUiLayout()
+		local pill=self.FloatingPill
+		local defSz=self.Touch and 50 or 46
+		self:SetPillSize(defSz)
+		if not pill or not pill.Parent then return end
+		local gSz=self.Gui and self.Gui.AbsoluteSize or GetViewport()
+		if gSz.X<=0 then gSz=GetViewport()end
+		local gAbs=self.Gui and self.Gui.AbsolutePosition or Vector2.zero
+		local insetTop=math.max(0,-gAbs.Y)
+		local minTop=insetTop+72
+		local nx=14
+		local ny=Clamp(math.floor(gSz.Y*0.28),minTop,math.max(minTop,gSz.Y-defSz-24))
+		Tween(pill,{Position=UDim2.fromOffset(nx,ny)},0.22,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+		l.pill={x=math.floor(nx+0.5),y=math.floor(ny+0.5)}
+		self:_SaveUiLayout()
 end
 function Lib:CreateFloatingPill()
 		if self.FloatingPill and self.FloatingPill.Parent then return self.FloatingPill end
@@ -3693,6 +3711,7 @@ function Lib:_SaveUiLayout()
 			local okF,ex=pcall(isfolder,folder)
 			if okF and not ex then pcall(makefolder,folder)end
 		end
+		pcall(function ()if makefolder and isfolder then local cur="" for seg in tostring(self.ConfigFolder or self.Name or "Aether"):gmatch("[^/\\]+")do cur=(cur=="")and seg or (cur.."/"..seg) if not isfolder(cur)then makefolder(cur)end end end end)
 		pcall(writefile,self:_UiLayoutPath(),enc)
 	end)
 end
@@ -4891,7 +4910,7 @@ Lib.HasFS=type(writefile)=="function"and type(readfile)=="function"and type(isfi
 		and type(listfiles)=="function"and type(makefolder)=="function"and type(isfolder)=="function"
 local function Sanitize(n)return (tostring(n):gsub("[^%w%-_ ]",""):gsub("^%s+",""):gsub("%s+$",""))end local function Ensure()
 		if not Lib.HasFS then return false end
-		pcall(function ()if not isfolder(Lib.ConfigFolder)then makefolder(Lib.ConfigFolder)end if not isfolder(Lib.ConfigFolder.."/configs")then makefolder(Lib.ConfigFolder.."/configs")end end)
+		pcall(function ()local cur="" for seg in tostring(Lib.ConfigFolder):gmatch("[^/\\]+")do cur=(cur=="")and seg or (cur.."/"..seg) if not isfolder(cur)then makefolder(cur)end end if not isfolder(Lib.ConfigFolder.."/configs")then makefolder(Lib.ConfigFolder.."/configs")end end)
 		return true
 end local function CPath(n)return Lib.ConfigFolder.."/configs/"..n..".json"end function Lib:SerializeConfig()
 		local data={}for idx,obj in pairs(self.Options)do
