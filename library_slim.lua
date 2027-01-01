@@ -2260,13 +2260,16 @@ STAGE.SubTab_AddTable_1=function (self,cfg)
 		local titleLbl=New("TextLabel",{Name="Title",Text=tostring(cfg.Title),Font=Lib.FontBold,TextSize=12,Size=UDim2.fromOffset(0,30),AutomaticSize=X,Position=UDim2.fromOffset(tx,0),TextXAlignment=LEFT,Parent=head})
 		local summaryLbl=New("TextLabel",{Name="Summary",Text=tostring(cfg.Summary or ""),TextSize=11,Size=UDim2.new(1,-(tx+(hasRefresh and 140 or 20)),1,0),Position=UDim2.fromOffset(tx+10,0),TextXAlignment=LEFT,TextTruncate=Enum.TextTruncate.AtEnd,Theme={TextColor3="SubText"},Parent=head})
 		local function AlignSummary()
-				local tw=(titleLbl.TextBounds and titleLbl.TextBounds.X)or 48
-				local sx=tx+math.max(tw,16)+10
+				local tb=(titleLbl.TextBounds and titleLbl.TextBounds.X)or 0
+				local ab=(titleLbl.AbsoluteSize and titleLbl.AbsoluteSize.X)or 0
+				local tw=math.max(tb,ab,16)
+				local sx=tx+tw+12
 				local rightReserve=hasRefresh and 94 or 12
 				summaryLbl.Position=UDim2.fromOffset(sx,0)
 				summaryLbl.Size=UDim2.new(1,-(sx+rightReserve),1,0)
 		end
 		titleLbl:GetPropertyChangedSignal("AbsoluteSize"):Connect(AlignSummary)
+		titleLbl:GetPropertyChangedSignal("TextBounds"):Connect(AlignSummary)
 		task.defer(AlignSummary)
 		if hasRefresh then
 				local rBtn=New("TextButton",{Name="RefreshBtn",Text="",AnchorPoint=Vector2.new(1,0.5),Position=UDim2.new(1,-10,0.5,0),Size=UDim2.fromOffset(74,21),AutoButtonColor=false,ClipsDescendants=true,Theme={BackgroundColor3="Field"},Parent=head})
@@ -2372,6 +2375,7 @@ STAGE.SubTab_AddTable_1=function (self,cfg)
 		function tblObj:SetTitle(txt)
 				titleLbl.Text=tostring(txt or "")
 				AlignSummary()
+				task.defer(AlignSummary)
 		end
 		function tblObj:SetVisible(s)
 				card.Visible=(s==true)
