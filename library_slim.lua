@@ -3917,7 +3917,7 @@ function Lib:CreateModal(cfg)
 		local optButtons={} local selIdx=nil
 		for i,opt in ipairs(options)do
 			local lbl=type(opt)=="table"and tostring(opt.label or opt.value)or tostring(opt)
-			local val=type(opt)=="table"and opt.value or opt
+			local val=nil if type(opt)=="table"then val=opt.value else val=opt end
 			local optIcon=type(opt)=="table"and opt.icon or nil
 			local optIconCol=type(opt)=="table"and opt.iconColor or nil
 			local isSel=(selectedVal~=nil and val==selectedVal)
@@ -4132,8 +4132,7 @@ function Lib:CreateModal(cfg)
 			local list=type(opts.GetOptions)=="function"and opts.GetOptions()or values
 			SetChev(true)
 			ShowModalPicker(b,list,curVal,function (opt)
-				local v=type(opt)=="table"and opt.value or opt
-				local d=type(opt)=="table"and opt.label or opt
+				local v,d=nil,nil if type(opt)=="table"then v=opt.value d=opt.label or opt.value else v=opt d=opt end
 				local ic=type(opt)=="table"and opt.icon or nil
 				local icCol=type(opt)=="table"and opt.iconColor or nil
 				api:SetValue(v,d,ic,icCol)
