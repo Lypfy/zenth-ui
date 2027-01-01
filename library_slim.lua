@@ -6699,7 +6699,10 @@ function Lib:CreateKeyGate(opts)
 	return api
 end
 STAGE.Lib_Unload_1=function (self)
-		if self.Unloaded then return end self.Unloaded=true self:ClosePopup()if self.OnUnload then Safe(self.OnUnload)end if self.ChatObj then self.ChatObj.Alive=false end
+		if self.Unloaded then return end self.Unloaded=true
+		pcall(function ()self:ClosePopup()end)
+		if self.OnUnload then Safe(self.OnUnload)end
+		if self.ChatObj then self.ChatObj.Alive=false end
 		for t,st in pairs(_ActiveSmoothDrags)do
 			if type(st)=="table" then
 				if st.conn then pcall(function ()st.conn:Disconnect()end)end
@@ -6708,9 +6711,26 @@ STAGE.Lib_Unload_1=function (self)
 			else pcall(function ()st:Disconnect()end)end
 			_ActiveSmoothDrags[t]=nil
 		end
-		for _,m in ipairs(self._Modals)do if m and m.Destroy then pcall(m.Destroy,m)end end self._Modals={}
-		if self._KeyHiddenConns then for _,c in ipairs(self._KeyHiddenConns)do pcall(function ()c:Disconnect()end)end self._KeyHiddenConns=nil end if self._KeyHiddenGuis then for _,g in ipairs(self._KeyHiddenGuis)do if g and g.Parent then pcall(function ()g.Enabled=true end)end end self._KeyHiddenGuis=nil end if self._KeyBlur then pcall(function ()self._KeyBlur:Destroy()end)self._KeyBlur=nil end if self.Preview then self.Preview.Alive=false end for _,c in ipairs(self.Connections)do pcall(function ()c:Disconnect()end)end self.Connections={}self.Rainbows={}
-		pcall(function ()self.Gui:Destroy()end)pcall(function ()self.Overlay:Destroy()end)pcall(function ()if self.ProbeGui then self.ProbeGui:Destroy()end end)
+		if type(self._Modals)=="table" then
+			for _,m in ipairs(self._Modals)do if m and m.Destroy then pcall(m.Destroy,m)end end self._Modals={}
+		end
+		if self._KeyHiddenConns then for _,c in ipairs(self._KeyHiddenConns)do pcall(function ()c:Disconnect()end)end self._KeyHiddenConns=nil end
+		if self._KeyHiddenGuis then for _,g in ipairs(self._KeyHiddenGuis)do if g and g.Parent then pcall(function ()g.Enabled=true end)end end self._KeyHiddenGuis=nil end
+		if self._KeyBlur then pcall(function ()self._KeyBlur:Destroy()end)self._KeyBlur=nil end
+		if self.Preview then self.Preview.Alive=false end
+		if type(self.Connections)=="table" then
+			for _,c in ipairs(self.Connections)do pcall(function ()c:Disconnect()end)end self.Connections={}
+		end
+		self.Rainbows={}
+		local function _nukeGui(g)
+			if not g then return end
+			pcall(function ()g.Enabled=false end)
+			pcall(function ()g.Parent=nil end)
+			pcall(function ()g:Destroy()end)
+		end
+		_nukeGui(self.Gui)
+		_nukeGui(self.Overlay)
+		_nukeGui(self.ProbeGui)
 		if getgenv and getgenv().__AetherUI==self then getgenv().__AetherUI=nil end
 end
 Lib.Unload = STAGE.Lib_Unload_1
